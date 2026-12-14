@@ -1,0 +1,20 @@
+{
+  "name": "chinese-astrology",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Dual-verified Chinese astrology skill: Zi Wei Dou Shu + BaZi engines with a cross-validating hybrid mode",
+  "scripts": {
+    "setup": "sh scripts/setup.sh",
+    "setup:tests": "sh scripts/setup.sh --with-tests",
+    "test": "sh scripts/run-tests.sh",
+    "hybrid": "node scripts/hybrid.mjs",
+    "build:ziwei": "npm run build --prefix modes/ziwei",
+    "build:bazi": "npm run build --prefix modes/bazi",
+    "build:hybrid": "node -e \"import('./hybrid/bundle.mjs').then(m=>m.buildHtml('dist/双盘互证.html')).then(s=>console.log(s))\""
+  },
+  "dependencies": {
+    "esbuild": "0.28.2",
+    "lunar-lite": "0.2.9"
+  }
+}

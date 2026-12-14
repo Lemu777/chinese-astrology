@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>紫微斗数排盘 · 人生运势全解</title>
+<style>
+:root{--bg:#f7f2e7;--ink:#3d2b1f;--sub:#8a7a66;--line:#d8cbb2;--red:#a63a2b;--hi:#2e7d4f;--md:#b98a2f;--lo:#b03030;--card:#fffdf6}
+*{box-sizing:border-box}body{margin:0;font:15px/1.7 "Songti SC","Noto Serif SC",serif;background:var(--bg);color:var(--ink)}
+.wrap{max-width:1180px;margin:0 auto;padding:18px}
+h1{font-size:26px;letter-spacing:6px;text-align:center;margin:10px 0 2px;color:var(--red)}
+.sub1{text-align:center;color:var(--sub);font-size:13px;margin-bottom:14px}
+form{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:end}
+label{font-size:13px;color:var(--sub);display:block}
+input,select{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink)}
+#go{font-size:17px;letter-spacing:8px;padding:9px 26px;background:var(--red);color:#fff;border:0;border-radius:8px;cursor:pointer}
+#go:disabled{opacity:.6}
+.hidden{display:none}
+h2{font-size:19px;border-left:5px solid var(--red);padding-left:10px;margin:26px 0 12px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,minmax(118px,auto));gap:6px;max-width:760px;margin:0 auto}
+.cell{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 8px;cursor:pointer;min-height:118px}
+.cell:hover,.cell.sel{border-color:var(--red);box-shadow:0 0 0 1px var(--red)}
+.ph{display:flex;gap:6px;align-items:baseline;border-bottom:1px dashed var(--line);margin-bottom:4px;padding-bottom:2px}
+.ph b{color:var(--red)}.ph span{font-size:12px;color:var(--sub)}.dr{margin-left:auto;font-size:11px}
+.body-tag{font-size:10px;color:#fff;background:var(--md);border-radius:3px;padding:0 3px;margin-left:2px}
+.star{font-weight:700}.star i{font-style:normal;font-size:11px;color:var(--sub);margin-left:2px}
+.mstar{font-size:13px}.astar{font-size:11px;color:var(--sub);display:inline-block;margin-right:6px}
+.mt{font-style:normal;font-size:11px;border-radius:3px;padding:0 3px;color:#fff;margin-left:2px}
+.mt-l{background:var(--hi)}.mt-q{background:#c96a1f}.mt-k{background:#2f6fae}.mt-j{background:var(--lo)}
+.center{grid-row:2/4;grid-column:2/4;background:linear-gradient(#fffdf6,#f5ecd8);border:1px solid var(--line);border-radius:8px;padding:14px;text-align:center;font-size:13px}
+.cname{font-size:19px;font-weight:700;color:var(--red);margin-bottom:6px}
+.hl{font-weight:700;margin:6px 0}.mutline{color:#555}.tip{color:var(--sub);font-size:12px;margin-top:8px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 18px;max-width:760px;margin:14px auto}
+.panel ul{margin:6px 0;padding-left:20px}li{margin:3px 0}
+li.low{color:var(--lo)}li.high{color:var(--hi)}
+.geju{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin:8px 0}
+.geju .src{color:var(--sub);font-size:12px;margin-left:10px}
+details.dim{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 14px;margin:8px 0}
+summary{cursor:pointer}
+.dim-line{color:var(--sub);font-size:13px}
+.s{margin-left:8px;font-size:13px}
+.sc{font-weight:700;text-align:center}.sc.hi{color:var(--hi)}.sc.md{color:var(--md)}.sc.lo{color:var(--lo)}
+.ytable{width:100%;border-collapse:collapse;background:var(--card);font-size:13px}
+.ytable th{position:sticky;top:0;background:#efe6cf;border-bottom:2px solid var(--red);padding:6px 4px;font-weight:700}
+.ytable td{border-bottom:1px solid var(--line);padding:4px 6px}
+.yrow{cursor:pointer}.yrow:hover{background:#f3ead6}
+.dr2{font-style:normal;font-size:11px;color:var(--sub);margin-left:4px}
+.mutcell{font-size:12px}
+.ydetail>td{background:#fbf6e9;padding:10px}
+.ytheme{border:1px solid var(--line);border-radius:8px;padding:8px 14px;background:#fff;margin-bottom:8px}
+.ygrid,.qgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(255px,1fr));gap:8px}
+.dimcard{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px}
+.dh{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px dashed var(--line);margin-bottom:4px}
+.qs{display:inline-block;width:26px;text-align:center;font-size:12px;margin:0 1px;border-radius:3px;background:#f1e8d2}
+.qtrs details{margin:6px 0}
+.exp{color:var(--sub);text-align:center}
+.rangebar{margin:10px 0;display:flex;gap:8px}
+.rangebar button{padding:5px 12px;border:1px solid var(--line);background:var(--card);border-radius:6px;cursor:pointer;font:inherit}
+.disc{background:#fdeeea;border:1px solid #e5b7ae;color:#7a2d1f;border-radius:8px;padding:10px 14px;font-size:13px;margin:16px 0}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:9}
+.modal>div{background:var(--card);max-width:760px;max-height:82vh;overflow:auto;border-radius:12px;padding:20px 26px}
+@media(max-width:720px){.grid{grid-template-rows:repeat(4,minmax(96px,auto))}.ytable{font-size:12px}.center{font-size:12px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>紫微斗数 · 人生运势全解</h1>
+<div class="sub1">古典安星 × iztro 引擎交叉验证（267例全一致）｜八维度 × 逐年 × 四季运势建议</div>
+
+<form id="f">
+  <div><label>姓名（可空）</label><input name="name" placeholder="例：张三"></div>
+  <div><label>性别</label><select name="gender"><option>男</option><option>女</option></select></div>
+  <div><label>日期类型</label><select name="kind"><option value="solar">公历</option><option value="lunar">农历</option></select></div>
+  <div><label>出生日期</label><input name="date" required placeholder="1990-08-15 或 1990-7-1"></div>
+  <div><label>时辰</label><select name="timeIndex">
+    <option value="0">早子 0-1</option><option value="1">丑 1-3</option><option value="2">寅 3-5</option>
+    <option value="3">卯 5-7</option><option value="4">辰 7-9</option><option value="5">巳 9-11</option>
+    <option value="6" selected>午 11-13</option><option value="7">未 13-15</option><option value="8">申 15-17</option>
+    <option value="9">酉 17-19</option><option value="10">戌 19-21</option><option value="11">亥 21-23</option>
+    <option value="12">晚子 23-24</option></select></div>
+  <div><label>闰月？（仅农历）</label><input type="checkbox" name="leap"></div>
+  <div><label>四化流派</label><select name="school"><option value="sanhe">三合通行（甲廉破武阴）</option><option value="zhongzhou">中州派（甲廉破武阳）</option></select></div>
+  <div><label>晚子时归属</label><select name="dayDivide"><option value="next">次日（通行）</option><option value="current">当日</option></select></div>
+  <div><label>推演年数</label><input name="endVirtual" value="82" size="3"></div>
+  <button id="go" type="submit">排 盘</button>
+</form>
+
+<div id="result" class="hidden">
+  <h2>命盘十二宫</h2>
+  <div id="chart"></div>
+  <h2>格局判定</h2>
+  <div id="geju"></div>
+  <h2>生涯总论 · 八维度先天盘</h2>
+  <p class="dim-line">以下为先天命盘各维度的静态解读，是逐年运势的基调。</p>
+  <div id="life"></div>
+  <h2>人生运势年表 · 逐年 × 四季 × 八维度</h2>
+  <div class="rangebar">
+    <button data-range="0-12">1-12岁</button><button data-range="13-24">13-24岁</button>
+    <button data-range="25-36">25-36岁</button><button data-range="37-48">37-48岁</button>
+    <button data-range="49-60">49-60岁</button><button data-range="61-82">61岁起</button>
+    <button data-range="0-9999">全部</button>
+    <span class="dim-line">点击年份行展开：年度主题 + 八维建议 + 四季详解</span>
+  </div>
+  <div id="years"></div>
+</div>
+
+<div class="disc"><b>重要声明：</b>本工具基于《紫微斗数全书》《太微赋》《骨髓赋》及陆斌兆、王亭之讲义等传统命理典籍，将古典安星与论断规则结构化为量化评分与建议，<b>属传统文化研究用途，不构成任何科学预测、医疗、投资或婚姻决策依据</b>。重大决策请咨询相关领域专业人士。</div>
+<div class="sub1"><button id="meth" style="border:0;background:none;color:var(--red);cursor:pointer;text-decoration:underline">方法论与可靠性说明</button></div>
+</div>
+
+<div id="modal" class="modal hidden"><div>
+<h2 style="margin-top:0">方法论与可靠性</h2>
+<p><b>1. 双引擎交叉验证：</b>本工具以独立实现的古典安星法（安命身、五虎遁宫干、纳音五行局、安紫微诀、紫府对称定位、诸星安诀）与开源引擎 iztro 全矩阵交叉验证：19个年干×9日期×13时辰×闰月/三十日/晚子时边界共 267 例，星曜位置、四化、大限全部一致。</p>
+<p><b>2. 流派声明：</b>默认采用三合通行本十干四化（甲年：廉贞化禄、破军化权、武曲化科、太阴化忌）；可切换中州派（甲年忌星为太阳）。经验证两派差异仅甲年忌星一干。</p>
+<p><b>3. 运势推演口径：</b>虚岁按农历年递增；流年四化取流年天干（春节界）；流月宫位按斗君诀（复刻 iztro 同源公式，抽样 56 点与 iztro horoscope 输出逐位一致）；流月干四化按节气月干支，季度为农历 1-3/4-6/7-9/10-12 月聚合。晚子时（23-24点）默认归次日，可选当日。</p>
+<p><b>4. 评分模型：</b>每宫基分 50，主星按庙旺得利平不陷加减，吉煞曜、生年四化加权；流年四化（禄+6/权科+5/忌-10）、大限四化、流月四化逐层叠加，八维度按十二宫加权映射（十二宫全部纳入映射，保证覆盖不漏）。评分为传统规则的结构化量化，非统计预测。</p>
+<p><b>5. 建议生成规则：</b>每年每维度必含：评分档位建议（≥70 进取 / 40-69 稳健 / <40 防守）＋流年命宫落宫提示＋生年四化基调；流年/流月四化入本维度宫位时叠加事件建议。所有建议按规则 ID 去重，保证不重不漏。</p>
+<p><b>6. 经典出处：</b>星情取《全书·诸星问答论》，格局取《骨髓赋》《太微赋》及陆斌兆、王亭之讲义，逐条标注来源。</p>
+<p style="text-align:center"><button onclick="document.getElementById('modal').classList.add('hidden')" style="padding:6px 20px;border:1px solid var(--line);border-radius:6px;cursor:pointer">关闭</button></p>
+</div></div>
+
+<script>/*__BUNDLE__*/</script>
+<script>
+  document.getElementById('meth').addEventListener('click', () => document.getElementById('modal').classList.remove('hidden'));
+  ZiWei.initUI();
+</script>
+</body>
+</html>

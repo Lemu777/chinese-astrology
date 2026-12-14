@@ -1,0 +1,18 @@
+{
+  "name": "ziwei-astrology-skill",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Verified Zi Wei Dou Shu (紫微斗数) chart & life-fortune engine",
+  "scripts": {
+    "setup": "npm install --no-audit --no-fund",
+    "build": "node scripts/build.mjs",
+    "test": "node scripts/run-tests.mjs",
+    "cli": "node scripts/cli.mjs"
+  },
+  "dependencies": {
+    "esbuild": "0.28.2",
+    "iztro": "2.6.5",
+    "lunar-lite": "0.2.9"
+  }
+}

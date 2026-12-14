@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>八字命理 · 人生运势全解</title>
+<style>
+:root{--bg:#f5f1e6;--ink:#2f3a45;--sub:#7d8791;--line:#cfcbc0;--red:#1f4e6b;--hi:#2e7d4f;--md:#b98a2f;--lo:#b03030;--card:#fffefa}
+*{box-sizing:border-box}body{margin:0;font:15px/1.7 "Songti SC","Noto Serif SC",serif;background:var(--bg);color:var(--ink)}
+.wrap{max-width:1180px;margin:0 auto;padding:18px}
+h1{font-size:26px;letter-spacing:6px;text-align:center;margin:10px 0 2px;color:var(--red)}
+.sub1{text-align:center;color:var(--sub);font-size:13px;margin-bottom:14px}
+form{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:end}
+label{font-size:13px;color:var(--sub);display:block}
+input,select{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink)}
+#go{font-size:17px;letter-spacing:8px;padding:9px 26px;background:var(--red);color:#fff;border:0;border-radius:8px;cursor:pointer}
+#go:disabled{opacity:.6}
+.hidden{display:none}
+h2{font-size:19px;border-left:5px solid var(--red);padding-left:10px;margin:26px 0 12px}
+.pgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-width:760px;margin:0 auto}
+.pcell{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;text-align:center}
+.pcell .ph2{border-bottom:1px dashed var(--line);margin-bottom:6px;padding-bottom:2px}
+.ph2 b{color:var(--red);letter-spacing:3px}
+.gz2{font-size:30px;font-weight:700;letter-spacing:6px;margin:4px 0}
+.psub{font-size:12px;color:var(--sub)}
+.pmeta{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 14px;margin:8px 0;max-width:760px;margin-left:auto;margin-right:auto;font-size:14px}
+.pmeta b{color:var(--red)}
+.hi{color:var(--hi)}.lo{color:var(--lo)}
+.panel ul,li{margin:3px 0}
+li.low{color:var(--lo)}li.high{color:var(--hi)}
+.geju{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin:8px 0;max-width:760px;margin-left:auto;margin-right:auto}
+.geju .src{color:var(--sub);font-size:12px;margin-left:10px}
+details.dim{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 14px;margin:8px 0;max-width:760px;margin-left:auto;margin-right:auto}
+summary{cursor:pointer}
+.dim-line{color:var(--sub);font-size:13px}
+.sc{font-weight:700;text-align:center}.sc.hi{color:var(--hi)}.sc.md{color:var(--md)}.sc.lo{color:var(--lo)}
+.ytable{width:100%;border-collapse:collapse;background:var(--card);font-size:13px}
+.ytable th{position:sticky;top:0;background:#e7e2d2;border-bottom:2px solid var(--red);padding:6px 4px;font-weight:700}
+.ytable td{border-bottom:1px solid var(--line);padding:4px 6px}
+.yrow{cursor:pointer}.yrow:hover{background:#eee9da}
+.dr2{font-style:normal;font-size:11px;color:var(--sub);margin-left:4px}
+.ydetail>td{background:#f4f1e4;padding:10px}
+.ytheme{border:1px solid var(--line);border-radius:8px;padding:8px 14px;background:#fff;margin-bottom:8px}
+.ygrid,.qgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(255px,1fr));gap:8px}
+.dimcard{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px}
+.dh{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px dashed var(--line);margin-bottom:4px}
+.qs{display:inline-block;width:26px;text-align:center;font-size:12px;margin:0 1px;border-radius:3px;background:#ece7d7}
+.qtrs details{margin:6px 0}
+.evl{color:var(--sub);font-size:13px;padding-left:20px}
+.exp{color:var(--sub);text-align:center}
+.rangebar{margin:10px 0;display:flex;gap:8px;flex-wrap:wrap}
+.rangebar button{padding:5px 12px;border:1px solid var(--line);background:var(--card);border-radius:6px;cursor:pointer;font:inherit}
+.disc{background:#eef2f5;border:1px solid #b9c8d4;color:#24455c;border-radius:8px;padding:10px 14px;font-size:13px;margin:16px 0}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:9}
+.modal>div{background:var(--card);max-width:780px;max-height:84vh;overflow:auto;border-radius:12px;padding:20px 26px}
+@media(max-width:720px){.pgrid{gap:5px}.gz2{font-size:22px}.ytable{font-size:12px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>八字命理 · 人生运势全解</h1>
+<div class="sub1">盲派命理为纲 × 子平旺衰量化｜排盘三源交叉验证（60087 例全一致）｜八维度 × 逐年 × 四季 × 0-95 岁建议</div>
+
+<form id="f">
+  <div><label>姓名（可空）</label><input name="name" placeholder="例：张三"></div>
+  <div><label>性别</label><select name="gender"><option>男</option><option>女</option></select></div>
+  <div><label>日期类型</label><select name="kind"><option value="solar">公历</option><option value="lunar">农历</option></select></div>
+  <div><label>出生日期</label><input name="date" required placeholder="1990-08-15 或 1990-7-1"></div>
+  <div><label>时辰</label><select name="timeIndex">
+    <option value="0">早子 0-1</option><option value="1">丑 1-3</option><option value="2">寅 3-5</option>
+    <option value="3">卯 5-7</option><option value="4">辰 7-9</option><option value="5">巳 9-11</option>
+    <option value="6" selected>午 11-13</option><option value="7">未 13-15</option><option value="8">申 15-17</option>
+    <option value="9">酉 17-19</option><option value="10">戌 19-21</option><option value="11">亥 21-23</option>
+    <option value="12">晚子 23-24</option></select></div>
+  <div><label>闰月？（仅农历）</label><input type="checkbox" name="leap"></div>
+  <div><label>晚子时归属</label><select name="dayDivide"><option value="current">当日（盲派常用）</option><option value="forward">次日（通行）</option></select></div>
+  <div><label>推演年数</label><input name="years" value="96" size="3"></div>
+  <button id="go" type="submit">排 盘</button>
+</form>
+
+<div id="result" class="hidden">
+  <h2>四柱命盘</h2>
+  <div id="pillars"></div>
+  <h2>命局分析 · 盲派组合 × 子平旺衰</h2>
+  <div id="ana"></div>
+  <h2>大运 · 每步十年</h2>
+  <div id="dayun"></div>
+  <h2>生涯总论 · 八维度先天盘</h2>
+  <p class="dim-line">先天命盘各维度静态解读，是逐年运势的基调（50 为中和）。</p>
+  <div id="life"></div>
+  <h2>人生运势年表 · 逐年 × 四季 × 八维度（0-95 岁）</h2>
+  <div class="rangebar">
+    <button data-range="1-12">1-12岁</button><button data-range="13-24">13-24岁</button>
+    <button data-range="25-36">25-36岁</button><button data-range="37-48">37-48岁</button>
+    <button data-range="49-60">49-60岁</button><button data-range="61-72">61-72岁</button>
+    <button data-range="73-96">73岁起</button><button data-range="0-9999">全部</button>
+    <span class="dim-line">点击年份行展开：年度主题 + 八维建议 + 四季详解</span>
+  </div>
+  <div id="years"></div>
+</div>
+
+<div class="disc"><b>重要声明：</b>本工具以盲派命理（段建业体系）判词为纲、子平旺衰中和论量化为框架，规则取自《渊海子平》《子平真诠》《滴天髓》等典籍并逐条标注出处，<b>属传统文化研究用途，不构成任何科学预测、医疗、投资或婚姻决策依据</b>。重大决策请咨询相关领域专业人士。</div>
+<div class="sub1"><button id="meth" style="border:0;background:none;color:var(--red);cursor:pointer;text-decoration:underline">方法论与可靠性说明</button></div>
+</div>
+
+<div id="modal" class="modal hidden"><div>
+<h2 style="margin-top:0">方法论与可靠性</h2>
+<p><b>1. 排盘三源交叉验证：</b>①独立实现的干支算术（儒略日日柱公式、立春界年柱、五虎遁月、五鼠遁时）×②lunar-typescript EightChar ×③lunar-lite，1901-2099 年全部 12 节气 ±1h/+5.5h 边界、200 随机样例、4 组子时边界 ×2 流派、大运 7 案例 ×2 性别，共 60087 项断言全一致；外部锚点验证公开命例（如毛泽东 1893-12-26 辰时→癸巳甲子丁酉甲辰）。</p>
+<p><b>2. 流派声明：</b>判词框架以盲派十神组合做功为基准（杀印相生、伤官配印、食神制杀等）；旺衰用忌取子平通法（得令/得地/得势量化）；神煞仅取公认度最高的天乙贵人与文昌（口诀见《渊海子平》），不堆砌小神煞。真太阳时校正不做（需出生地经度，列入局限）。</p>
+<p><b>3. 口径说明：</b>节气界=节气交接精确时刻；虚岁=农历年差+1，周岁≈虚岁-1；晚子时（23-24 点）默认日柱归当日、时柱按次日日干起遁（盲派实践），可切换「日柱时柱俱进次日」通行派；起运折算=距节天数÷3 为年、余数×4 为月、再余×30 为天；季度为节气季（春=立春~立夏等），每季含 3 个节气月柱。</p>
+<p><b>4. 评分模型：</b>每维基分 50。命局层：四柱干支十神按维度权重 ±（身强喜克泄耗、身弱喜生扶，方向乘喜忌系数），宫位（年家庭/月事业/日婚姻/时子女）冲合刑害定向加减，五行失衡度入健康。动态层：大运权重 1.0、流年 0.6、流月 0.5，各按干支五行喜忌与十神加权，事件（冲合刑害）按宫位定向。评分为传统规则的结构化量化，非统计预测。</p>
+<p><b>5. 建议生成规则：</b>每年每季每维度必含：命局判词＋组合判词＋大运/流年/流月事件（按维度定向过滤）＋评分档位兜底建议（≥70 进取 / 40-69 稳健 / &lt;40 防守）；0-95 岁按 10 个年龄阶段叠加发展议题建议。所有建议按规则 ID 去重，保证不重不漏。</p>
+<p><b>6. 经典出处：</b>十神心性取《渊海子平·论十神》；组合判词取段建业《盲派命理》并以《子平真诠》印证；旺衰取《滴天髓》《子平真诠》；逐条标注来源，未获可靠出处的规则不入库。</p>
+<p style="text-align:center"><button onclick="document.getElementById('modal').classList.add('hidden')" style="padding:6px 20px;border:1px solid var(--line);border-radius:6px;cursor:pointer">关闭</button></p>
+</div></div>
+
+<script>/*__BUNDLE__*/</script>
+<script>
+  document.getElementById('meth').addEventListener('click', () => document.getElementById('modal').classList.remove('hidden'));
+  BaZi.initUI();
+</script>
+</body>
+</html>
