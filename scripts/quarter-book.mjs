@@ -7,6 +7,8 @@
 import { fullReport as zwFull } from '../modes/ziwei/assets/engine.mjs';
 import { fullReport as bzFull } from '../modes/bazi/assets/engine.mjs';
 import { buildHybrid, DIM_IDS, DIM_NAMES } from '../hybrid/engine.mjs';
+import { narrateQuarter } from './narrative.mjs';
+import { shiShen, STEMS } from '../modes/bazi/assets/oracle.mjs';
 import { writeFileSync, mkdirSync } from 'fs';
 import { join, resolve } from 'path';
 import { solar2lunar } from 'lunar-lite';
@@ -88,6 +90,9 @@ function actScore(t) {
 function buildQuarterBook(input, zw, bz, H, endAge, withDetail) {
   const L = [];
   const za = zw.ana, ba = bz.ana;
+  // 星曜→宫位反查表：供四化人话判断「化忌落在哪里」用
+  const starPalace = {};
+  for (const p of za.palaces) for (const s of [...(p.major || []), ...(p.minor || [])]) starPalace[s.name] = p.name;
   const zByYear = new Map(zw.table.years.map(y => [y.lunarYear, y]));
   const bByYear = new Map(bz.table.years.map(y => [y.lunarYear, y]));
 
@@ -168,12 +173,22 @@ function buildQuarterBook(input, zw, bz, H, endAge, withDetail) {
       L.push(`### 第 ${seasonNo} 季 · ${season.name}季｜公历约 ${bq.solar}｜农历 ${zq.months.join('、')}`, '');
       L.push(`**季令**：${season.wx}当令——${season.note}。本季月令干支：${bq.monthsGZ.join('、')}。`);
       L.push('');
-      L.push('**综合总断**', '');
-      L.push(`本季值 ${y.ganzhi} 年第 ${qi} 季，${zy.decade.childhood ? '尚在童限，家庭与养育环境主导' : `行${zy.decade.palace}宫大限（${zy.decade.range.join('-')}岁）`}，${by.dayun.pre ? '八字未上运、童蒙限中' : `八字行${by.dayun.gz}大运（${by.dayun.range.join('-')}岁）`}。流年命宫落本命${zy.yearPalace.name}宫${zy.yearPalace.stars.length ? '，坐' + zy.yearPalace.stars.join('、') : '（空宫借对宫）'}；${mutText(zy)}；流年天干见${by.yearShi}，${by.stage.theme}。`);
-      L.push(`两套体系本季八维均分：紫微 ${zAvg} / 八字 ${bAvg}，合成 ${hAvg}，整体${trend}。最旺为【${DIM_NAMES[top.id]}】合成分 ${top.blended}（紫 ${top.zs} / 八 ${top.bs}），最弱为【${DIM_NAMES[bottom.id]}】合成分 ${bottom.blended}（紫 ${bottom.zs} / 八 ${bottom.bs}）。${agree}。`);
-      L.push(child
-        ? `养育指引：本季禀赋倾向以【${DIM_NAMES[top.id]}】较显、【${DIM_NAMES[bottom.id]}】偏弱；童蒙阶段以亲子陪伴、安全环境与早期启蒙为主，下列分数仅作性格潜能的背景参考，不作事业财富的现实用事。`
-        : `行事宜：${STRAT[top.hb]}（${DIM_NAMES[top.id]}）；${STRAT[bottom.hb]}（${DIM_NAMES[bottom.id]}）。`);
+      // 叙述层：把分数、四化、运限翻译成人话，并生成可执行清单
+      const N = narrateQuarter({
+        zy, by, zq, bq, qi, qdims,
+        top: { ...top, name: DIM_NAMES[top.id] },
+        bottom: { ...bottom, name: DIM_NAMES[bottom.id] },
+        sorted: sorted.map(s => ({ ...s, name: DIM_NAMES[s.id] })),
+        zAvg, bAvg, hAvg, trend, agree, child, ba,
+        dayunShishen: by.dayun.pre ? null : shiShen(ba.dayStem, Math.max(0, STEMS.indexOf(by.dayun.gz[0]))),
+        seasonName: season.name, seasonNote: season.note,
+        mutPalace: starPalace,
+      });
+      L.push('**这季怎么说**', '');
+      L.push(N.opening, '');
+      for (const para of N.story.split('\n')) L.push(para, '');
+      L.push(`> 一句话提醒：${N.focus}。`);
+      L.push(`> 数据底稿：两套体系八维均分 紫微 ${zAvg} / 八字 ${bAvg}，合成 ${hAvg}；最旺【${DIM_NAMES[top.id]}】${top.blended}（紫 ${top.zs} / 八 ${top.bs}），最弱【${DIM_NAMES[bottom.id]}】${bottom.blended}（紫 ${bottom.zs} / 八 ${bottom.bs}）。${agree}。`);
       L.push('');
       L.push('**八维合成评分**（紫微 / 八字 / 合成 · 档位）', '');
       L.push('| 维度 | 紫微 | 八字 | 合成 | 档位 | 全年互证等级 |');
@@ -187,7 +202,7 @@ function buildQuarterBook(input, zw, bz, H, endAge, withDetail) {
       // 旺弱详批：最旺两项 + 最弱两项，逐维给出两体系的具体断语
       const picks = [sorted[0], sorted[1], sorted[sorted.length - 2], sorted[sorted.length - 1]]
         .filter((v, i, arr) => arr.findIndex(x => x.id === v.id) === i);
-      L.push(child ? '**旺弱维度详批**（禀赋倾向参考）' : '**旺弱维度详批**', '');
+      L.push(child ? '**典籍与引擎原始断语**（佐证 · 童蒙期仅作禀赋参考）' : '**典籍与引擎原始断语**（佐证 · 含出处与四化细节）', '');
       for (const p of picks) {
         const zSug = (zq.dims[p.id].sugg || []).slice(0, 2).map(s => s.text.replace(/^本季（[^）]*）[^：]*：?/, ''));
         const bSug = (bq.dims[p.id].sugg || []).slice(0, 2).map(s => s.text);
@@ -198,7 +213,13 @@ function buildQuarterBook(input, zw, bz, H, endAge, withDetail) {
       }
       L.push('');
 
-      // 行动指引：汇总两体系本季建议与节气事件，按信息量排序取前 6 条
+      L.push('**本季行动清单**', '');
+      for (const t of N.priority) L.push(`- **优先做**　${t}`);
+      for (const t of N.caution) L.push(`- **要留心**　${t}`);
+      if (N.healthNote) L.push(`- **身体提醒**　${N.healthNote}`);
+      L.push('');
+
+      // 引擎逐维建议原文（核对用，让「人话正文」可回溯到规则来源）
       const acts = [];
       for (const id of DIM_IDS) {
         for (const s of (zq.dims[id].sugg || [])) acts.push({ t: s.text, src: '紫微' });
@@ -208,12 +229,8 @@ function buildQuarterBook(input, zw, bz, H, endAge, withDetail) {
       const seen = new Set();
       const uniq = acts.filter(a => { if (seen.has(a.t)) return false; seen.add(a.t); return true; });
       uniq.sort((a, b) => actScore(b.t) - actScore(a.t));
-      const childRewrite = t => String(t)
-        .replace(/顺势推进，关键事项安排在本季落地/g, '禀赋较显，宜多给相关体验与鼓励')
-        .replace(/平稳经营，按年度计划稳步执行/g, '平稳发展，按成长节奏自然展开')
-        .replace(/收缩防守，重大决策尽量避开本季，多复盘准备/g, '宜减负静养，避免过早施压');
-      L.push(child ? '**禀赋与养护提示**（童蒙阶段，分数仅供潜能参考）' : '**行动指引**', '');
-      for (const a of uniq.slice(0, 6)) L.push(`- 〔${a.src}〕${child ? childRewrite(a.t) : a.t}`);
+      L.push('**引擎逐维建议原文**（核对用 · 人话正文已据此改写）', '');
+      for (const a of uniq.slice(0, 4)) L.push(`- 〔${a.src}〕${a.t}`);
       L.push('', '---', '');
     }
     L.push('');
