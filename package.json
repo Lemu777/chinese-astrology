@@ -1,6 +1,6 @@
 {
   "name": "chinese-astrology",
-  "version": "1.2.1",
+  "version": "2.0.1",
   "private": true,
   "type": "module",
   "description": "Dual-verified Chinese astrology skill: Zi Wei Dou Shu + BaZi engines, hybrid cross-validation, a sourced full life-book, and an age 0-100 season-by-season reading generator with a plain-language, age-aware narrative layer",

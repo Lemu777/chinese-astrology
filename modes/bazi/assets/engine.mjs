@@ -60,11 +60,14 @@ export function analyze(chart) {
   // ── 日主强弱（得令/得地/得势，子平通法）──
   const monthBen = BRANCH_WUXING[branchIdx[1]];
   let strength = 50;
-  if (monthBen === dayXing) strength += 35;
-  else if (SHENG[monthBen] === dayXing) strength += 25;
-  else if (SHENG[dayXing] === monthBen) strength -= 15;
-  else if (KE[dayXing] === monthBen) strength += 5;
-  else strength -= 25;
+  // 得令（印/比劫）加分；失令（食伤泄、财耗、官杀克）一律减分。
+  // 修复记录：原「财月」分支 strength += 5 方向写反——日主克月令（财当令）为失令耗身，
+  // 应与官杀同级减分，否则财格身弱者被系统性误判为身强、喜用全反。
+  if (monthBen === dayXing) strength += 35;                 // 比劫月：得令
+  else if (SHENG[monthBen] === dayXing) strength += 25;     // 印月：得令
+  else if (SHENG[dayXing] === monthBen) strength -= 15;     // 食伤月：泄身失令
+  else if (KE[dayXing] === monthBen) strength -= 25;        // 财月：耗身失令（原+5，已修正）
+  else strength -= 25;                                       // 官杀月：克身失令
   for (let i = 0; i < 4; i++) {
     const w = i === 2 ? 1.2 : 1, c = CANGGAN[branchIdx[i]];
     if (STEM_WUXING[c[0]] === dayXing) strength += 14 * w;
