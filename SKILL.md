@@ -1,11 +1,11 @@
 ---
 name: chinese-astrology
-description: Dual-verified Chinese astrology skill with four modes sharing one verified core per school - (1) ziwei: Zi Wei Dou Shu 紫微斗数 12-palace chart & life-fortune engine, (2) bazi: BaZi 四柱 blind-school combo readings + ZiPing strength quantification, (3) hybrid: same birth data through BOTH engines, year-by-year cross-validation of 8 life dimensions with consensus/conflict verdicts, resonance years and a decade-alignment timeline, (4) full-book: a multi-volume life book threading palace analyses, classical text excerpts, decade/luck transitions and year-by-year readings into one sourced Markdown document. v1.1 adds sourced classical layers (紫微斗数全书格局/分宫断语, 穷通宝鉴120组调候, 子平真诠八格, 三命通会判词, 四化落宫). Invoke for 紫微斗数、八字、四柱、排盘、命盘、命理分析、运势、流年、大限、大运、星曜、十神、用神、用神调候、双盘互证、交叉验证、完整命书、详批 requests.
+description: Dual-verified Chinese astrology skill with five modes sharing one verified core per school - (1) ziwei: Zi Wei Dou Shu 紫微斗数 12-palace chart & life-fortune engine, (2) bazi: BaZi 四柱 blind-school combo readings + ZiPing strength quantification, (3) hybrid: same birth data through BOTH engines, year-by-year cross-validation of 8 life dimensions with consensus/conflict verdicts, resonance years and a decade-alignment timeline, (4) full-book: a multi-volume life book threading palace analyses, classical text excerpts, decade/luck transitions and year-by-year readings into one sourced Markdown document, (5) quarter-book: a season-by-season life reading from age 0 to 100 (404 quarters), each quarter with period, decade luck, yearly palace & four transformations, season command, 8-dimension synthesis, strong/weak dimension detail and action guidance. v1.1 adds sourced classical layers (紫微斗数全书格局/分宫断语, 穷通宝鉴120组调候, 子平真诠八格, 三命通会判词, 四化落宫). Invoke for 紫微斗数、八字、四柱、排盘、命盘、命理分析、运势、流年、大限、大运、星曜、十神、用神、调候、双盘互证、交叉验证、完整命书、逐季运势、季度详批、一生详批、逐季命书、0到100岁 requests.
 ---
 
-# 中文命理四模式：紫微斗数 · 八字 · 双盘互证 · 完整命书
+# 中文命理五模式：紫微斗数 · 八字 · 双盘互证 · 完整命书 · 逐季命书
 
-一个 skill，四模式：紫微与八字是两套**各自独立通过三层实测验证**的完整引擎；hybrid 模式把同一份出生数据同时喂给两个引擎，按农历年逐位对齐八维评分，给出互证/分歧判定、共振与冲突年份、大限×大运时间轴与合成建议；full-book 模式把命盘、典籍判词、运限与逐年流年贯通成一份长篇命书。**所有模式只消费已验证输出，排盘与评分内核零改动。**
+一个 skill，五模式：紫微与八字是两套**各自独立通过三层实测验证**的完整引擎；hybrid 模式把同一份出生数据同时喂给两个引擎，按农历年逐位对齐八维评分，给出互证/分歧判定、共振与冲突年份、大限×大运时间轴与合成建议；full-book 模式把命盘、典籍判词、运限与逐年流年贯通成一份长篇命书；quarter-book 模式把周岁 0–100 拆成 404 个季度，每季给出带运限、四化、季令与八维合成的连贯详批。**所有模式只消费已验证输出，排盘与评分内核零改动。**
 
 | 模式 | 引擎可靠性 | 入口 |
 |---|---|---|
@@ -13,6 +13,7 @@ description: Dual-verified Chinese astrology skill with four modes sharing one v
 | bazi | 干支算术 oracle × lunar-typescript × lunar-lite 三源 60087/60087（含节气边界）；122095 项不变量；外部锚点命例 | `modes/bazi/scripts/cli.mjs` |
 | hybrid | 对齐/指标/事件纯函数单测 + 双引擎真实盘集成 + CLI 端到端 | `scripts/hybrid.mjs` |
 | full-book | 消费上述三模式已验证输出，零新增算法；长篇命书生成器 | `scripts/full-book.mjs` |
+| quarter-book | 消费上述三模式已验证输出，零新增算法；0–100 岁逐季详批 | `scripts/quarter-book.mjs` |
 
 ## 环境（一次性）
 
@@ -29,6 +30,15 @@ sh scripts/setup.sh --with-tests                 # 额外装 jsdom（DOM 测试�
 - **只要八字盘**（四柱、十神、旺衰用神、盲派组合、大运）→ `node modes/bazi/scripts/cli.mjs --solar 1987-10-31 --time 6 --gender 男 --out-dir OUT`（详见 modes/bazi/MODE.md）
 - **要双盘互证**（用户说"都看看/互相印证/哪个准/交叉验证"）→ `node scripts/hybrid.mjs --solar 1987-10-31 --time 6 --gender 男 --out-dir OUT`
 - **要完整命书**（用户说"详细一点/全面批命/写一份完整报告/从命盘到流年都要"）→ `node scripts/full-book.mjs --solar 1987-10-31 --time 6 --gender 男 --out-dir OUT`（六卷长篇；`--no-year-detail` 出速览版）
+- **要逐季命书**（用户说"逐季度/每一季/从0到100岁/一生逐季详批/每个季度运势"）→ `node scripts/quarter-book.mjs --solar 1987-10-31 --time 6 --gender 男 --out-dir OUT`（404 季每季一段详批；`--brief` 出逐年四季速览表；`--end-age N` 调整终点）
+
+## quarter-book 逐季命书说明
+
+- 覆盖周岁 0 到 `--end-age`（默认 100，引擎上限 119），跨度 = 终点+1 个虚岁；紫微按农历四季、八字按节气四季，两套口径并列——公历时段取自八字节气季，农历月份取自紫微季，不强行合并月令。
+- 每季固定六段：时段与季令 → 运限（紫微大限 / 八字大运）→ 流年命宫与四化 → 综合总断（两盘八维均分、最旺最弱、当季档位同异、行事宜）→ 八维合成评分表（含全年互证等级）→ 旺弱维度详批 + 行动指引。
+- 童限 / 童蒙限阶段自动切换为养育口径（禀赋倾向、亲子陪伴、早期启蒙），不向婴幼儿输出事业财富的现实用事建议。
+- 「全年互证等级」是整段人生的逐年统计判定，「档位」才是当季强弱，两者口径不同，正文已标明；出生当年按农历年整年推演，出生前月份属回溯性禀赋底色。
+- `--brief` 输出逐年四行速览表（每季事业/财富/婚恋/健康分与最旺最弱），用于快速定位后再看详批。
 
 ## hybrid 互证原理
 

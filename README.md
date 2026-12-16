@@ -1,8 +1,8 @@
-# chinese-astrology · 紫微斗数 × 八字 · 双盘互证 · 完整命书
+# chinese-astrology · 紫微斗数 × 八字 · 双盘互证 · 完整命书 · 逐季命书
 
-A single agent skill with **four modes**: a verified **Zi Wei Dou Shu (紫微斗数)** engine, a verified **BaZi (八字)** engine, a **hybrid mode** that cross-validates both year by year across 8 life dimensions, and a **full-book mode** that threads everything into one sourced long-form life book. v1.1 adds a sourced classical-text layer (below).
+A single agent skill with **five modes**: a verified **Zi Wei Dou Shu (紫微斗数)** engine, a verified **BaZi (八字)** engine, a **hybrid mode** that cross-validates both year by year across 8 life dimensions, a **full-book mode** that threads everything into one sourced long-form life book, and a **quarter-book mode** that reads age 0–100 season by season (404 quarters, each with a connected verdict). v1.1 adds a sourced classical-text layer; v1.2 adds the season-by-season book (below).
 
-> 紫微斗数排盘 ｜ 八字排盘 ｜ 双盘互证（同盘同问、逐年对齐、共振/分歧判定）｜ 完整命书（六卷长篇、逐条标注典籍出处）
+> 紫微斗数排盘 ｜ 八字排盘 ｜ 双盘互证（同盘同问、逐年对齐、共振/分歧判定）｜ 完整命书（六卷长篇、逐条标注典籍出处）｜ 逐季命书（0–100 岁、每季一段详批）
 
 ## v1.1 典籍深化层（全部可核验，逐条标注等级）
 
@@ -19,6 +19,15 @@ A single agent skill with **four modes**: a verified **Zi Wei Dou Shu (紫微斗
 
 **诚实性纪律**：异文单列不冒充定本（甲木卯月调候三说）；原典用语保留（「伤官见官，祸患百端」而非民间「为祸百端」）；「英雄独压万人」归回原典「二月甲木阳刃驾杀见财」条；神煞分级，红艳/十恶大败/孤鸾/阴阳差错等民俗堆砌不纳入主判词；段建业原著、王亭之/陆斌兆讲义原书未取得，网络整理只作旁注。
 
+## v1.2 逐季命书（0–100 岁）
+
+`scripts/quarter-book.mjs` 把周岁 0–100 拆成 **404 季**，每季固定输出：公历时段与季令旺衰 → 紫微大限 / 八字大运 → 流年命宫与四化 → 综合总断（两盘八维均分、最旺最弱、当季档位同异、行事宜）→ 八维合成评分表（含全年互证等级）→ 旺弱维度详批 + 行动指引。
+
+- 紫微按农历四季、八字按节气四季，两套口径并列，不强行合并月令。
+- 童限 / 童蒙限自动改用养育口径（禀赋倾向、亲子陪伴、早期启蒙），不向婴幼儿输出事业财富的现实用事建议。
+- 「全年互证等级」来自整段人生的逐年统计，「档位」才是当季强弱，两者口径不同，正文已标明。
+- `--brief` 出逐年四季速览表；`--end-age N` 调整终点（引擎上限 119）。仅消费已验证输出，无新增算法。
+
 ## Why
 
 Zi Wei and BaZi are independent axiom systems. When both independently agree on a trend, that's signal reinforcement; when they diverge, confidence should drop and decisions should lean on real-world feedback. This skill makes that cross-validation mechanical instead of vibes-based:
@@ -33,6 +42,7 @@ Zi Wei and BaZi are independent axiom systems. When both independently agree on 
 | Zi Wei engine | independent star-assignment oracle × iztro cross-check **267/267**, engine invariants, year-table alignment vs iztro |
 | BaZi engine | ganzhi arithmetic oracle × lunar-typescript × lunar-lite **60087/60087** (incl. solar-term boundaries), **122,095** invariant checks, external anchor charts, jsdom end-to-end |
 | Hybrid | statistics unit tests (pearson/classifier edges), synthetic alignment waveforms (same → corroborated, inverted → divergent + conflicts), real-chart integration (82-year alignment, seamless decade timeline, determinism), CLI end-to-end artifact checks — **10 test groups** |
+| Full book / Quarter book | consume the three verified outputs only; zero new algorithms — no engine change, regression covered by the three suites above |
 
 Run everything: `npm test` (three suites, ~minutes).
 
@@ -76,6 +86,15 @@ node scripts/full-book.mjs --solar 1987-10-31 --time 6 --gender 男 --out-dir OU
 # --no-year-detail 出 43KB 速览版；默认全量约 4MB（82 年逐年逐季）。
 ```
 
+**Mode 5 — Season-by-season life book (v1.2)**
+
+```bash
+node scripts/quarter-book.mjs --solar 1987-10-31 --time 6 --gender 男 --out-dir OUT
+# 周岁 0-100 共 404 季，每季一段详批（时段/运限/四化/季令/总断/八维/旺弱/指引）
+# --end-age 100 调整终点 (engine cap 119) ; --brief 出逐年四季速览表
+# 默认全量约 1.8 MB；童蒙阶段自动改为养育口径。
+```
+
 Each mode writes self-contained artifacts to `--out-dir`:
 
 | File | Contents |
@@ -84,6 +103,8 @@ Each mode writes self-contained artifacts to `--out-dir`:
 | `*-互证.json` | full aligned data: per-year dual scores + band relations, per-dim metrics (Pearson r / band agreement / mean gap), events, merged timeline |
 | `*-互证年表.csv` | UTF-8 BOM, years × 43 columns, pivot-ready |
 | `*-YYYY合成详批.md` | consistency overview, per-dimension verdicts, event years, decade alignment, synthesized advice with confidence levels |
+| `*-完整命书.md` | full life book: 6 volumes, sourced classical layer, year-by-year detail |
+| `*-0-100岁逐季命书.md` | 404 season verdicts + life overview; each quarter carries period, luck, four transformations, 8-dim synthesis and guidance |
 
 Prebuilt standalone apps: `dist/双盘互证.html` (hybrid), `modes/ziwei/dist/…` and `modes/bazi/dist/…` — open directly in a browser, no install needed.
 
