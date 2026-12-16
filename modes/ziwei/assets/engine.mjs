@@ -3,7 +3,7 @@ import { bySolar, byLunar } from 'iztro/lib/astro/index.js';
 import { config as izConfig, resetConfig } from 'iztro/lib/astro/config.js';
 import { fixEarthlyBranchIndex, fixIndex, getMutagensByHeavenlyStem } from 'iztro/lib/utils/index.js';
 import { solar2lunar, lunar2solar, getHeavenlyStemAndEarthlyBranchBySolarDate } from 'lunar-lite';
-import { STAR_TEXTS, MINOR_TEXTS, SIHUA, SIHUA_STAR, PALACE_TOPICS, DIMENSIONS, GEJU, BRIGHT_SCORE } from './kb.mjs';
+import { STAR_TEXTS, MINOR_TEXTS, SIHUA, SIHUA_STAR, PALACE_TOPICS, DIMENSIONS, GEJU, BRIGHT_SCORE, STAR_PALACE, STAR_PALACE_SOURCE, SIHUA_PALACE, SIHUA_PALACE_SOURCE, GEJU_CLASSIC, GEJU_CLASSIC_SOURCE } from './kb.mjs';
 
 const EB = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
 
@@ -63,8 +63,14 @@ export function palaceScore(p, all) {
 
 export function analyze(a) {
   const h = makeHelper(a);
-  const geju = GEJU.filter(g => { try { return g.cond(h); } catch { return false; } })
+  const gejuBase = GEJU.filter(g => { try { return g.cond(h); } catch { return false; } })
     .map(g => ({ name: g.name, text: g.text, source: g.source }));
+  // v1.1：《全书》原文格局——可自动判定者并入格局判词；不可可靠自动判定者入 gejuRef 供命书展示
+  const gejuClassic = GEJU_CLASSIC.filter(g => { try { return g.cond && g.cond(h); } catch { return false; } })
+    .map(g => ({ name: g.name, text: g.text, source: g.source, tier: g.tier, negative: !!g.negative }));
+  const gejuRef = GEJU_CLASSIC.filter(g => !g.cond)
+    .map(g => ({ name: g.name, text: g.text, source: g.source, tier: g.tier, negative: !!g.negative }));
+  const geju = [...gejuBase, ...gejuClassic];
   const palaces = a.palaces.map(p => {
     const opp = a.palaces.find(x => x.index === (p.index + 6) % 12);
     const field = STAR_FIELD[p.name] || 'traits';
@@ -73,8 +79,16 @@ export function analyze(a) {
       const t = STAR_TEXTS[st.name] || {};
       lines.push({ id: 'mj:' + st.name, text: `${st.name}${st.brightness || ''}${st.mutagen ? '（化' + st.mutagen + '）' : ''}：${t.traits}。${t[field] || ''}` });
       if (t.advice) lines.push({ id: 'ad:' + st.name, text: `${st.name}建议：${t.advice}` });
+      // v1.1：《全书·诸星问答论》分宫古籍断语（最高可信度）
+      const sp = STAR_PALACE[st.name] && STAR_PALACE[st.name][p.name];
+      if (sp) lines.push({ id: 'sp:' + st.name + ':' + p.name, text: `【诸星问答论】${st.name}在${palN(p.name)}：${sp}` });
     }
     for (const st of p.minorStars) if (MINOR_TEXTS[st.name]) lines.push({ id: 'mn:' + st.name, text: `${st.name}：${MINOR_TEXTS[st.name]}` });
+    // v1.1：四化落宫（近现代整理，参考级，明确标注非古籍）
+    for (const st of [...p.majorStars, ...p.minorStars]) {
+      const sp4 = st.mutagen && SIHUA_PALACE[st.mutagen] && SIHUA_PALACE[st.mutagen][p.name];
+      if (sp4) lines.push({ id: 'sp4:' + st.name + st.mutagen + ':' + p.name, text: `【四化落宫·参考级】${st.name}化${st.mutagen}入${palN(p.name)}：${sp4}` });
+    }
     if (!p.majorStars.length) {
       lines.push({ id: 'borrow', text: `本宫无主星（空宫），论断借对宫${opp.name}（${opp.majorStars.map(s => s.name).join('、') || '亦空'}），力量约六成，吉凶随大限流年波动` });
       for (const st of opp.majorStars) {
@@ -115,11 +129,14 @@ export function analyze(a) {
     soul: a.soul, body: a.body, fiveElements: a.fiveElementsClass,
     solarDate: a.solarDate, lunarDate: a.lunarDate, chineseDate: a.chineseDate,
     time: a.time, timeRange: a.timeRange, zodiac: a.zodiac, sign: a.sign,
-    geju, palaces, life, natalMut,
+    geju, gejuRef, palaces, life, natalMut,
+    sourceNote: { starPalace: STAR_PALACE_SOURCE, sihuaPalace: SIHUA_PALACE_SOURCE, gejuClassic: GEJU_CLASSIC_SOURCE },
   };
 }
 const fieldOf = id => ({ career: 'career', wealth: 'wealth', love: 'love', family: 'traits', health: 'health', study: 'career', social: 'traits', mind: 'traits' })[id] || 'traits';
 function dedup(ls) { const seen = new Set(); return ls.filter(l => !seen.has(l.id) && seen.add(l.id)); }
+// 宫名规整：'命宫' 已是全称不再追加 '宫'，'官禄' 等补成 '官禄宫'，消除「命宫宫」类重复
+export function palN(n) { return !n ? n : (n.endsWith('宫') ? n : n + '宫'); }
 
 function monthDates(Y) {
   const s = lunar2solar(`${Y}-1-1`, false), e = lunar2solar(`${Y + 1}-1-1`, false);
@@ -236,6 +253,10 @@ function yearSugg(a, h, d, score, yearMut, yearStem, yp) {
   if (ps.has(yp.name)) {
     const stars = yp.majorStars.map(s => s.name);
     out.push({ id: `yp:${d.id}`, text: `流年命宫入本命${yp.name}宫${stars.length ? '，坐' + stars.join('、') : ''}：该领域为本年重心，宜主动经营${d.name}相关事务` });
+    for (const st of yp.majorStars) {
+      const sp = STAR_PALACE[st.name] && STAR_PALACE[st.name][yp.name];
+      if (sp) out.push({ id: `sp:${d.id}:${st.name}`, text: `【诸星问答论·${st.name}在${palN(yp.name)}】${sp}` });
+    }
   }
   for (const [pn] of d.palaces) {
     for (const st of [...a.palaces.find(x => x.name === pn).majorStars]) {
@@ -244,7 +265,7 @@ function yearSugg(a, h, d, score, yearMut, yearStem, yp) {
   }
   yearMut.forEach((star, i) => {
     const mut = MUS[i], st = h.star(star);
-    if (st && ps.has(st.palace)) out.push({ id: `y:${d.id}:${star}${mut}`, text: `${yearStem}年流${mut}：${star}化${mut}入本命${st.palace}宫——${SIHUA_STAR[star]?.[mut] || SIHUA[mut].base}。${SIHUA[mut].advice}`, tag: mut });
+    if (st && ps.has(st.palace)) out.push({ id: `y:${d.id}:${star}${mut}`, text: `${yearStem}年流${mut}：${star}化${mut}入本命${palN(st.palace)}——${SIHUA_STAR[star]?.[mut] || SIHUA[mut].base}。${SIHUA[mut].advice}`, tag: mut });
   });
   return dedup(out);
 }
@@ -254,7 +275,7 @@ function quarterSugg(a, h, d, score, mem, qi) {
   for (const m of mem) {
     m.mutagen.forEach((star, i) => {
       const mut = MUS[i], st = h.star(star);
-      if (st && ps.has(st.palace)) out.push({ id: `q:${qi}:${d.id}:${m.key}:${star}${mut}`, text: `${m.isLeap ? '闰' : ''}${m.lunarM}月（${m.stem}${m.branch}月）${star}化${mut}入${st.palace}宫：${SIHUA_STAR[star]?.[mut] || SIHUA[mut].base}；${mut === '忌' ? '本月该领域谨慎防变' : '本月宜主动推进'}` });
+      if (st && ps.has(st.palace)) out.push({ id: `q:${qi}:${d.id}:${m.key}:${star}${mut}`, text: `${m.isLeap ? '闰' : ''}${m.lunarM}月（${m.stem}${m.branch}月）${star}化${mut}入${palN(st.palace)}：${SIHUA_STAR[star]?.[mut] || SIHUA[mut].base}；${mut === '忌' ? '本月该领域谨慎防变' : '本月宜主动推进'}` });
     });
   }
   return dedup(out);

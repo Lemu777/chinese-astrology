@@ -56,7 +56,9 @@ const zwIn = { ...input, school: A.school === 'zhongzhou' ? 'zhongzhou' : 'sanhe
 const bzIn = { ...input, dayDivide, years };
 
 const t0 = Date.now();
-const h = buildHybrid(zwFull(zwIn, { endVirtual: years }), bzFull(bzIn, { endVa: years }));
+const zwRep = zwFull(zwIn, { endVirtual: years });
+const bzRep = bzFull(bzIn, { endVa: years });
+const h = buildHybrid(zwRep, bzRep);
 h.align.name = input.name;
 
 const outDir = resolve(A['out-dir'] || './hybrid-output');
@@ -74,7 +76,7 @@ files.push(writeHybridCsv(join(outDir, `${base}-互证年表.csv`), h) && `${bas
 
 const today = new Date();
 const focus = +(A['focus-year'] || solar2lunar(`${today.getFullYear()}-${today.getMonth() + 1}-${today.getDate()}`).lunarYear);
-const mdYear = writeHybridMd(join(outDir, `${base}-${focus}合成详批.md`), h, focus);
+const mdYear = writeHybridMd(join(outDir, `${base}-${focus}合成详批.md`), h, focus, zwRep, bzRep);
 files.push(`${base}-${mdYear}合成详批.md  指定年双引擎合成结论`);
 
 const M = h.metrics.overall;

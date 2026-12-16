@@ -1,17 +1,18 @@
 ---
 name: chinese-astrology
-description: Dual-verified Chinese astrology skill with three modes sharing one verified core per school - (1) ziwei: Zi Wei Dou Shu 紫微斗数 12-palace chart & life-fortune engine, (2) bazi: BaZi 四柱 blind-school combo readings + ZiPing strength quantification, (3) hybrid: same birth data through BOTH engines, year-by-year cross-validation of 8 life dimensions with consensus/conflict verdicts, resonance years and a decade-alignment timeline. All modes output interactive HTML/JSON/CSV/Markdown. Invoke for 紫微斗数、八字、四柱、排盘、命盘、命理分析、运势、流年、大限、大运、星曜、十神、用神、双盘互证、交叉验证 requests.
+description: Dual-verified Chinese astrology skill with four modes sharing one verified core per school - (1) ziwei: Zi Wei Dou Shu 紫微斗数 12-palace chart & life-fortune engine, (2) bazi: BaZi 四柱 blind-school combo readings + ZiPing strength quantification, (3) hybrid: same birth data through BOTH engines, year-by-year cross-validation of 8 life dimensions with consensus/conflict verdicts, resonance years and a decade-alignment timeline, (4) full-book: a multi-volume life book threading palace analyses, classical text excerpts, decade/luck transitions and year-by-year readings into one sourced Markdown document. v1.1 adds sourced classical layers (紫微斗数全书格局/分宫断语, 穷通宝鉴120组调候, 子平真诠八格, 三命通会判词, 四化落宫). Invoke for 紫微斗数、八字、四柱、排盘、命盘、命理分析、运势、流年、大限、大运、星曜、十神、用神、用神调候、双盘互证、交叉验证、完整命书、详批 requests.
 ---
 
-# 中文命理三模式：紫微斗数 · 八字 · 双盘互证
+# 中文命理四模式：紫微斗数 · 八字 · 双盘互证 · 完整命书
 
-一个 skill，三模式：紫微与八字是两套**各自独立通过三层实测验证**的完整引擎；hybrid 模式把同一份出生数据同时喂给两个引擎，按农历年逐位对齐八维评分，给出互证/分歧判定、共振与冲突年份、大限×大运时间轴与合成建议。子引擎零改动，只消费其已验证的公开输出。
+一个 skill，四模式：紫微与八字是两套**各自独立通过三层实测验证**的完整引擎；hybrid 模式把同一份出生数据同时喂给两个引擎，按农历年逐位对齐八维评分，给出互证/分歧判定、共振与冲突年份、大限×大运时间轴与合成建议；full-book 模式把命盘、典籍判词、运限与逐年流年贯通成一份长篇命书。**所有模式只消费已验证输出，排盘与评分内核零改动。**
 
 | 模式 | 引擎可靠性 | 入口 |
 |---|---|---|
 | ziwei | 独立安星 oracle × iztro 交叉验证 267/267；引擎不变量；流年逐位对齐 iztro | `modes/ziwei/scripts/cli.mjs` |
 | bazi | 干支算术 oracle × lunar-typescript × lunar-lite 三源 60087/60087（含节气边界）；122095 项不变量；外部锚点命例 | `modes/bazi/scripts/cli.mjs` |
 | hybrid | 对齐/指标/事件纯函数单测 + 双引擎真实盘集成 + CLI 端到端 | `scripts/hybrid.mjs` |
+| full-book | 消费上述三模式已验证输出，零新增算法；长篇命书生成器 | `scripts/full-book.mjs` |
 
 ## 环境（一次性）
 
@@ -27,6 +28,7 @@ sh scripts/setup.sh --with-tests                 # 额外装 jsdom（DOM 测试�
 - **只要紫微盘**（十二宫、星曜、格局、大限）→ `node modes/ziwei/scripts/cli.mjs --solar 1987-10-31 --time 6 --gender 男 --out-dir OUT`（详见 modes/ziwei/MODE.md）
 - **只要八字盘**（四柱、十神、旺衰用神、盲派组合、大运）→ `node modes/bazi/scripts/cli.mjs --solar 1987-10-31 --time 6 --gender 男 --out-dir OUT`（详见 modes/bazi/MODE.md）
 - **要双盘互证**（用户说"都看看/互相印证/哪个准/交叉验证"）→ `node scripts/hybrid.mjs --solar 1987-10-31 --time 6 --gender 男 --out-dir OUT`
+- **要完整命书**（用户说"详细一点/全面批命/写一份完整报告/从命盘到流年都要"）→ `node scripts/full-book.mjs --solar 1987-10-31 --time 6 --gender 男 --out-dir OUT`（六卷长篇；`--no-year-detail` 出速览版）
 
 ## hybrid 互证原理
 
@@ -49,6 +51,20 @@ sh scripts/setup.sh --with-tests                 # 额外装 jsdom（DOM 测试�
 | `*-互证.json` | 全量：align(逐年八维双分+档位+分差)/metrics(r/一致率/均差/判定)/events/timeline |
 | `*-互证年表.csv` | UTF-8 BOM，N年×43列：每年 8 维 ×（紫微分/八字分/分差/档位关系），可直接透视 |
 | `*-YYYY合成详批.md` | 指定流年：一致性总览、逐维判定、共振冲突年、时间轴、八维合成结论与置信度 |
+
+## 典籍深化层（v1.1，逐条标注来源与可信度）
+
+新增内容**只进判词与解读，不参与安星、排盘与评分**，两套引擎的历史验证结果保持不变。
+
+| 体系 | 新增内容 | 出处与等级 |
+|---|---|---|
+| 紫微 | 《全书》原文格局 47 条（部分可自动判定）、十四主星分宫断语、四化落十二宫 | 维基文库《紫微斗數全書/卷一》= 古籍原文（最高）；四化落宫 = 近现代整理（参考级，已单独标注） |
+| 八字 | 《穷通宝鉴》十干十二月 120 组调候、《子平真诠》八格成/败/救应/取运、十神六亲与宫位类象、天德/月德贵人 | 维基文库《穷通宝鉴》《滴天髓》《三命通会》= 原典（最高）；神煞仅作辅助象 |
+| 互证 | 合成详批并入两引擎当年逐维建议 | 消费已验证输出，无新算法 |
+
+**可靠性纪律**：异文单列不冒充定本（如甲木卯月调候三说）；原典用语保留（「伤官见官，祸患百端」而非民间「为祸百端」）；「英雄独压万人」已归回原典「二月甲木阳刃驾杀见财」条，不再误挂食神制杀。神煞分级：天乙/天德/月德=高（相对），文昌/驿马/华盖/将星/桃花=中，金舆/红鸾天喜=低，红艳/十恶大败/孤鸾/阴阳差错=民俗堆砌不纳入。《滴天髓》任铁樵：「吉凶神煞之多端，何如生克制化之一理。」
+
+**待核实区（未进主判词）**：段建业《盲派命理》原著原文未取得，网络整理只作旁注；王亭之/陆斌兆讲义格局未核对原书；飞宫 144 决等现代口诀为参考级。
 
 ## 定制指引
 

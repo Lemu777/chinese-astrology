@@ -108,6 +108,15 @@ function yearMarkdown(input, ana, y) {
     `- 本年：${y.ganzhi}年（农历 ${y.lunarYear}）｜虚岁 ${y.va}/周岁 ${y.zhou}｜${y.dayun.pre ? `童蒙限（${y.dayun.range.join('-')} 岁）` : `行 ${y.dayun.gz} 大运（${y.dayun.range.join('-')} 岁）`}`,
     '', '## 本年总论', '', y.theme, '',
     `**人生阶段**：${y.stage.theme}——${y.stage.advice}`, '',
+    '## 命局总览（典籍深化）', '',
+    '### 调候 · 穷通宝鉴', '',
+    ...(ana.tiaoLines.length ? ana.tiaoLines.map(l => `- ${l.text}`) : ['- 本盘未匹配到调候条目。']), '',
+    '### 月令格局 · 子平真诠', '',
+    ...(ana.bageLines.length ? ana.bageLines.map(l => `- ${l.text}`) : ['- 月令本气未能定格，按中和论。']), '',
+    '### 六亲与宫位 · 子平真诠', '',
+    ...ana.liuqinLines.map(l => `- ${l.text}`), '',
+    '### 神煞（仅作辅助象）', '',
+    ...(ana.shenshaLines.length ? ana.shenshaLines.map(l => `- ${l.text}`) : ['- 未逢天德、月德等高级神煞。']), '',
     '## 八维运势与建议', ''];
   for (const d of DIMENSIONS) {
     L.push(`### ${d.name}（${y.dims[d.id].score} 分·${y.dims[d.id].band === 'hi' ? '旺' : y.dims[d.id].band === 'mid' ? '平' : '弱'}）`, '');

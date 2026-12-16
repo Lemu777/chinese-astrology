@@ -181,3 +181,120 @@ function oppName(h) { return h.opposite('命宫'); }
 function samePalace(h, a, b) { const sa = h.star(a), sb = h.star(b); return sa && sb && sa.palace === sb.palace; }
 function inTri(h, name) { return h.tri('命宫').includes(name); }
 function triHasMut(h, mut) { return h.triMut('命宫').includes(mut); }
+function hasMut(h, palace, mut) { return h.mutIn(palace).includes(mut); }
+
+// ══════════════════════════════════════════════════════════════════════════
+// v1.1 深度扩充层：全部逐条标注来源与可信度等级。
+// 最高级 = 古籍原文（维基文库《紫微斗數全書/卷一》 https://zh.wikisource.org/wiki/紫微斗數全書/卷一）
+// 参考级 = 近现代整理（已标注站点），不冒充古籍。
+// 约束：新增内容只入判词/解读，不改安星、评分与验证逻辑。
+// ══════════════════════════════════════════════════════════════════════════
+
+// ── 十四主星分宫断语（古籍原文意译，S1《全书·诸星问答论》）──
+export const STAR_PALACE_SOURCE = '《紫微斗數全書·卷一·诸星问答论》维基文库 https://zh.wikisource.org/wiki/紫微斗數全書/卷一';
+export const STAR_PALACE = {
+  紫微: { 命宫: '居官禄、身命三宫最要左右守卫，得辅则贵；', 官禄: '官禄之位宜得百官朝拱，主掌权负贵；', 财帛: '财帛、田宅有左右守卫，又与太阴武曲同度，必为财赋之官；', 田宅: '同财帛论，得辅弼则库藏丰；', 夫妻: '妻宫会吉，夫妇谐老；', 迁移: '虽是强宫，更要相佐，有吉星照命则因人之贵；', 福德: '男为陷地，女为庙乐；', 疾厄: '陷宫，主人劳碌、作事无成；', 兄弟: '陷宫，兄弟助力薄；', 仆役: '陷宫，部属缘薄；', 子女: '得吉则子女贵显；', 父母: '得吉则父母庇荫厚。' },
+  天机: { 命宫: '守身命主人异常，聪慧善谋；与天梁、左右、昌曲交会，文为清显、武为忠良；', 官禄: '宜策划顾问之职，机变多谋；', 财帛: '以智生财，忌反复投机；', 夫妻: '重精神交流，易生变动；', 迁移: '机变宜外出发展；', 疾厄: '肝胆神经，思虑伤神；', 兄弟: '兄弟各有主意；', 子女: '子女聪慧好动；', 田宅: '居无定所之象；', 福德: '多思多虑，宜静修；', 父母: '父母多变动；', 仆役: '部属机灵难驾驭。', 陷地: '若居陷地四杀冲破，是为下局，当为僧道之清闲。' },
+  太阳: { 命宫: '命逢诸吉守照、更得太阴同照，富贵全美；在午为日丽中天，主大富贵；', 官禄: '乃官禄之枢机，最宜在官禄宫；', 财帛: '旺地会吉，富贵绵远；', 夫妻: '夫妻为强宫，陷地加杀伤妻；', 田宅: '居田宅得祖父荫泽；', 迁移: '难招祖业，移根换叶；', 父母: '有辉则吉，无辉克父；', 疾厄: '目疾、心火；', 兄弟: '兄弟明亮有义；', 子女: '子女开朗；', 福德: '光明博爱而劳碌；', 仆役: '朋友多而广。' },
+  武曲: { 命宫: '守命主人刚强果断，甲己生人福厚，出将入相；', 财帛: '乃财帛宫主；与禄马交驰，发财于远郡；破军同财乡，财到手而成空；', 夫妻: '与贪狼同度悭吝，贪狼不发少年郎；刚硬宜晚婚；', 官禄: '宜财经实业军警；', 迁移: '外出求财有利；', 疾厄: '肺、呼吸道、筋骨；', 田宅: '置产务实；', 福德: '少享清福，多劳心；', 兄弟: '兄弟刚强少和；', 子女: '子女果决；', 父母: '父亲刚严；', 仆役: '部属重执行。' },
+  天同: { 命宫: '身命值之，为人谦逊温和；为福德宫之主宰，十二宫中皆为福论，无破定为祥；', 官禄: '宜服务协调，不宜高压；', 财帛: '衣食无忧，宜稳健理财；', 夫妻: '温柔多情，重情趣；', 疾厄: '会四杀居巳亥为陷，残疾孤克；居酉终身不守；', 迁移: '出外随遇而安；', 田宅: '居家安逸；', 福德: '福厚而进取心弱；', 兄弟: '兄弟和睦；', 子女: '子女温顺；', 父母: '父母慈爱；', 仆役: '朋友温和。' },
+  廉贞: { 命宫: '在身命为次桃花，只宜官禄身命之位，遇吉福映；若居旺宫，赌博迷花而致讼；', 官禄: '在官禄有威权；逢帝座执威权，遇禄存主富贵；', 夫妻: '感情浓烈，桃花重需自律；', 财帛: '进财有方，忌贪冒侥幸；', 疾厄: '血液、心火、暗疾；', 迁移: '外出多交际亦多是非；', 田宅: '居家重美学；', 福德: '感情起伏，宜自律；', 兄弟: '兄弟情谊浓淡分明；', 子女: '子女个性强；', 父母: '父母管束严；', 仆役: '朋友复杂。' },
+  天府: { 命宫: '命逢得相佐，夫妻子女不缺；若值空亡是为孤立；天府为禄库，命逢终是富；', 田宅: '以田宅财帛为庙乐；', 财帛: '职掌财帛、衣禄之神，会存钱忌作保；', 官禄: '宜行政管理掌实务；', 夫妻: '稳定专一重家庭；', 迁移: '外出稳健有援；', 疾厄: '脾胃消化；', 仆役: '以奴仆相貌为陷弱，部属助力有限；', 兄弟: '以兄弟为平常；', 子女: '子女稳重；', 父母: '父母庇荫中等；', 福德: '保守少欲。' },
+  太阴: { 命宫: '命坐银辉之宫诸吉咸集为享福，若居陷地则落弱；男为妻宿，又作母星；酉戌亥子丑为得垣，卯辰巳午未为陷地；', 田宅: '为田宅主，化富，置产运佳；', 夫妻: '温婉深情重私密；', 财帛: '积小成多，暗财丰；', 官禄: '宜文教艺术财务后勤；', 疾厄: '遇陀暗为目疾，遇火铃为灾；', 父母: '陷地失辉遇白虎太岁主母有灾；', 迁移: '夜间外出有利；', 福德: '情绪敏感，宜静养；', 兄弟: '姐妹缘深；', 子女: '子女细腻；', 仆役: '朋友温柔。' },
+  贪狼: { 命宫: '惟会火铃能富贵；七杀守身终是夭，贪狼入命必为娼（古籍极言色欲之害，今宜作「欲望失衡」警示，勿机械套用）；', 田宅: '在田宅破荡祖业，先富后贫；', 夫妻: '男女俱不得美，异性缘旺宜专一；', 疾厄: '与羊陀暗杀交并，酒色之病；', 迁移: '坐火乡、流年岁杀迭并，主遭兵火贼盗相侵；', 财帛: '财源广而杂，忌博彩；', 官禄: '宜公关娱乐业务开拓；', 福德: '多欲多才，宜一技专精；', 兄弟: '兄弟多才；', 子女: '子女多才艺；', 父母: '父亲风流；', 仆役: '朋友复杂多变。' },
+  巨门: { 命宫: '在身命一生招口舌之非；', 兄弟: '骨肉参商；', 夫妻: '主隔角生离死别，宜坦诚沟通；', 财帛: '有争竞之意，专业口才生财；', 疾厄: '遇刑忌眼目之灾；', 迁移: '招是非；', 官禄: '主招刑杖，宜靠口才专业；', 田宅: '破荡祖业；', 父母: '遭弃掷，亲子多隔阂；', 福德: '多疑善思，宜求证；', 子女: '子女善辩；', 仆役: '朋友多口舌。' },
+  天相: { 命宫: '身命得之而荣耀，十二宫中皆为祥福；', 官禄: '为官禄文星，佐帝之位，官禄得之则显荣；', 子女: '子息得之而嗣续昌；', 夫妻: '体贴负责重体面；', 财帛: '稳定俸禄，忌作保背书；', 迁移: '外出得贵人；', 疾厄: '皮肤颜面消化；', 田宅: '居家整洁；', 福德: '重享受讲体面；', 兄弟: '兄弟有情有义；', 父母: '父母庇护；', 仆役: '陷地贪廉武破羊陀杀凑，巧艺安身。' },
+  天梁: { 命宫: '命或对宫有天梁主有寿，乃极吉之星；四杀冲破则苗而不秀；', 父母: '乃父母之主，庇荫厚重；', 财帛: '遇昌曲于财宫、逢太阳于福德三合，乃万全流程名；', 官禄: '宜监察医疗教育公职；', 夫妻: '多年长成熟之缘；', 疾厄: '脾胃，主寿而多操劳；', 迁移: '出外有荫人；', 田宅: '家宅安稳；', 福德: '清高好施；', 兄弟: '兄弟有庇荫；', 子女: '子女懂事；', 仆役: '居奴仆作丰余之论。' },
+  七杀: { 命宫: '在命宫若限不扶夭折（古籍极言，今作「早年须蓄力、忌透支」解）；', 官禄: '在官禄得地化祸为祥，宜开创竞争；', 夫妻: '居夫妇鸳鸯半冷；', 子女: '在子息孤单；', 田宅: '会刑囚于田宅父母，刑伤父母产业难留；', 迁移: '逢刑忌杀于迁移疾厄，终身残疾；', 疾厄: '肺、筋骨、外伤；', 财帛: '大起大落，风控为先；', 福德: '刚烈少安；', 兄弟: '兄弟刚硬；', 父母: '父母缘薄；', 仆役: '部属敬畏。' },
+  破军: { 命宫: '居子午入庙，破旧立新；', 兄弟: '骨肉参商；', 夫妻: '不正主婚姻进退；', 子女: '先损后成；', 财帛: '如汤浇雪，财来财去；', 疾厄: '致尪羸之疾，耗损骨骼齿；', 迁移: '奔走无力；', 官禄: '主清贫，宜革新改造类；', 田宅: '祖基破荡；', 父母: '破相刑克；', 福德: '不安于现状；', 仆役: '朋友变动大。' },
+};
+
+// ── 四化落十二宫（近现代整理口径，参考级，非古籍原文）──
+// 出处：紫微麥 https://www.ziwei.my/?p=14146/ ；星尘算命 https://m-zw.kvov.com/sswzx.php?id=5323333666655555735
+export const SIHUA_PALACE_SOURCE = '近现代整理（紫微麥 https://www.ziwei.my/?p=14146/ ；星尘算命 https://m-zw.kvov.com/sswzx.php?id=5323333666655555735）——参考级，非古籍原文';
+export const SIHUA_PALACE = {
+  禄: {
+    命宫: '福禄食禄财禄此生较不缺；主人缘、聪明，忙碌中得财。', 兄弟: '手足情深，借兄弟之力较易得食禄财禄。',
+    夫妻: '夫妇感情丰富情深义重，借配偶之力得财禄。', 子女: '子女带财库来，合伙之力得财禄。',
+    财帛: '主我有财，喜欢赚钱，可得人缘之财，较不善理财。', 疾厄: '脾气好，幼年多灾病而有解厄之功。',
+    迁移: '出外较能得食禄财禄，人缘好易得贵人相助。', 仆役: '与朋友有缘，借朋友之力得财禄，财在远方求。',
+    官禄: '事业上人缘佳，因人缘得财，求学运佳。', 田宅: '主有财有库、有不动产，可开店及不动产得财禄。',
+    福德: '有福可享，乐善好施明去暗来，头脑聪慧悟性高。', 父母: '得父母庇荫得财禄，文书宫主头脑聪明。',
+  },
+  权: {
+    命宫: '性刚任性霸道、主观强，喜欢掌权，有才华专技，具领导格局。', 兄弟: '兄弟姊妹比我能干，彼此较有争执摩擦。',
+    夫妻: '配偶比我能干，夫妻易争执；男主惧内、女主怕夫。', 子女: '子女幼年较顽皮，抗逆性重，宜疏导不宜压抑。',
+    财帛: '赚钱意念强，善理财，用钱赚钱。', 疾厄: '易有意外伤害，脾气刚烈表现欲强。',
+    迁移: '出外展现才华受人器重，易与人争执，避免锋芒毕露。', 仆役: '朋友比我更能干，与朋友易有争执摩擦。',
+    官禄: '工作积极负责，有创业心，善于管理，事业易成功。', 田宅: '在家掌权，喜豪华家居，喜投资房地产。',
+    福德: '享受奢侈，摆阔气，用钱无节制。', 父母: '与父母长辈缘厚但有意见冲突，好动不耐静。',
+  },
+  科: {
+    命宫: '内向文质彬彬、谈吐文雅有亲和力；好学习偏门知识，利考试文章。', 兄弟: '能成就自己惠及配偶；对朋友随和，需时给予适当帮助。',
+    夫妻: '入夫妻介绍结婚相处随和。', 子女: '入子女管教讲方式。',
+    财帛: '喜文教艺术工作，用钱有节制，量入为出。', 疾厄: '珍惜自己的身体，注重身体健康。',
+    迁移: '出外以技艺谋生，主动接近贵人，平安顺利。', 仆役: '对朋友随和，需时给予适当帮助。',
+    官禄: '入官禄喜欢轻松自如。', 田宅: '家庭和睦，住宅朴实高雅。',
+    福德: '重精神享受，用钱有节制。', 父母: '爱惜名誉，关心孝顺父母，和睦相处。',
+  },
+  忌: {
+    命宫: '自找麻烦，固执自私懒惰、情绪不稳、六亲缘薄；忌冲迁移出外易意外伤灾。', 兄弟: '对兄弟关心过度反成管束，易受兄弟拖累；与朋友同事合不来。',
+    夫妻: '过份关心引起不洽；一生多外情，婚姻多波折，宜晚婚。', 子女: '教育方法生硬子女不服；对色情执迷易因桃花引麻烦。',
+    财帛: '为钱财操劳少积蓄；忌冲福德，劳心劳力少享受。', 疾厄: '身体不好有宿疾、抵抗力差；忌冲父母与长辈缘薄。',
+    迁移: '经常往外跑，出外自主奋斗比在家好，但是非多人缘差。', 仆役: '过份关心朋友反引起不和，易犯小人、受朋友拖累。',
+    官禄: '喜固定工作不宜做生意；事业多波折，忌冲夫妻聚少离多。', 田宅: '一生赚钱为置产、消耗祖产；忌冲子女缘薄不宜合伙。',
+    福德: '好吃懒做、心胸小，一生少福气多操劳；忌冲财帛财务纠纷多。', 父母: '无财名、职位不高；与父亲关系不好，多文书证据麻烦。',
+  },
+};
+
+// ── 古籍格局补充（维基文库原文，最高可信度；含可自动判定与仅展示两类）──
+// cond 用 kb 内部小工具；无法可靠自动判定者 cond:null，仅作知识条目进入命书。
+export const GEJU_CLASSIC_SOURCE = '《紫微斗數全書·卷一》维基文库 https://zh.wikisource.org/wiki/紫微斗數全書/卷一 （太微赋、骨髓赋、定富局/贵局/贫贱局、论格诗）';
+export const GEJU_CLASSIC = [
+  { id: 'dmcd', name: '对面朝斗格', cond: h => h.star('禄存') && ['子', '午'].includes(h.branch('命宫')) && h.stars(h.opposite('命宫')).includes('禄存'), text: '禄有对面在迁移，子午逢之利禄宜；德合吉壤人敬重，双全富贵福稀奇。', source: GEJU_CLASSIC_SOURCE, tier: 'classic' },
+  { id: 'kqlzg', name: '科权禄主格', cond: h => ['禄', '权', '科'].every(m => triHasMut(h, m)), text: '禄权周勃命中逢，入相王朝赞圣功；迎合权星兼吉曜，巍巍富贵列三公。', source: GEJU_CLASSIC_SOURCE, tier: 'classic' },
+  { id: 'zyhyg', name: '左右朝垣格', cond: h => h.tri('命宫').includes('左辅') && h.tri('命宫').includes('右弼'), text: '天星左右最高明，若在三方禄位兴；武职高登应显佐，文人名誉列公卿。', source: GEJU_CLASSIC_SOURCE, tier: 'classic' },
+  { id: 'jwwg', name: '兼文武格', cond: h => h.tri('命宫').includes('文曲') && h.tri('命宫').includes('武曲') && !anyIn(h.majors('命宫'), '七杀', '破军', '贪狼'), text: '格名文武少人知，遇此须教百事通；更值命宫无杀破，滔滔荣显是英雄。', source: GEJU_CLASSIC_SOURCE, tier: 'classic' },
+  { id: 'wxcmg', name: '文星朝命格', cond: h => h.tri('命宫').includes('文昌') && h.tri('命宫').includes('文曲'), text: '文昌文曲最荣华，值此须生富贵家；更得三方祥曜拱，却如锦上又添花。', source: GEJU_CLASSIC_SOURCE, tier: 'classic' },
+  { id: 'hgg', name: '火贵格', cond: h => samePalace(h, '火星', '贪狼') && (h.star('贪狼').palace === '命宫' || inTri(h, '火星')), text: '火遇贪狼照命宫，封侯食禄是英雄；三方倘若无凶杀，到老应知福寿隆。', source: GEJU_CLASSIC_SOURCE, tier: 'classic' },
+  { id: 'cyjy', name: '财荫夹印', cond: null, text: '天相守命，武曲、天梁两邻夹是也，田宅宫亦然。主财荫相护，衣食丰足。', source: GEJU_CLASSIC_SOURCE, tier: 'classic' },
+  { id: 'ryjc', name: '日月夹财', cond: null, text: '武曲守命，太阳太阴两邻夹是也，财帛宫亦然。主财源得日月之助。', source: GEJU_CLASSIC_SOURCE, tier: 'classic' },
+  { id: 'cylm', name: '财禄夹马', cond: null, text: '天马守命，武曲禄存两邻夹是也，逢生旺尤妙。主动中生财。', source: GEJU_CLASSIC_SOURCE, tier: 'classic' },
+  { id: 'yjgs', name: '荫印拱身', cond: null, text: '身临田宅，天梁天相拱冲是也，勿坐空亡。主荫庇与印信相护。', source: GEJU_CLASSIC_SOURCE, tier: 'classic' },
+  { id: 'ryzb', name: '日月照璧', cond: null, text: '日月临田宅宫是也，喜居墓库。主家宅光耀、田产丰厚。', source: GEJU_CLASSIC_SOURCE, tier: 'classic' },
+  { id: 'jcgh', name: '金灿光辉', cond: h => h.majors('命宫').includes('太阳') && h.branch('命宫') === '午' && h.majors('命宫').length === 1, text: '太阳单守，命在午宫是也。日丽中天，声名远播。', source: GEJU_CLASSIC_SOURCE, tier: 'classic' },
+  { id: 'ryjm', name: '日月夹命', cond: null, text: '日月夹命，不坐空亡且本宫有吉星是也。主一生得阴阳调和之助。', source: GEJU_CLASSIC_SOURCE, tier: 'classic' },
+  { id: 'rcfs', name: '日出扶桑', cond: h => h.majors('命宫').includes('太阳') && h.branch('命宫') === '卯', text: '日在卯守命是也，守官禄宫亦然。初升之气，声名渐起。', source: GEJU_CLASSIC_SOURCE, tier: 'classic' },
+  { id: 'ysch', name: '月生沧海', cond: null, text: '月在子宫守田宅是也。太阴得地，田宅财禄渐丰。', source: GEJU_CLASSIC_SOURCE, tier: 'classic' },
+  { id: 'fbgz', name: '辅弼拱主', cond: h => h.majors('命宫').includes('紫微') && h.tri('命宫').includes('左辅') && h.tri('命宫').includes('右弼'), text: '紫微守命二星来拱是也，夹之亦然。得辅弼则帝座有力。', source: GEJU_CLASSIC_SOURCE, tier: 'classic' },
+  { id: 'cyjl', name: '财印夹禄', cond: null, text: '禄存守命，天梁天相两邻夹是也，入财亦然。财印相护，禄库稳固。', source: GEJU_CLASSIC_SOURCE, tier: 'classic' },
+  { id: 'lmpy', name: '禄马佩印', cond: null, text: '马前有禄、印星同宫是也。禄马交驰而印信随身，动中得禄。', source: GEJU_CLASSIC_SOURCE, tier: 'classic' },
+  { id: 'tlxf', name: '贪火相逢', cond: h => samePalace(h, '贪狼', '火星') && ['庙', '旺'].includes(h.star('贪狼')?.brightness || ''), text: '谓二星守命同居庙旺是也。火贪横发之象，宜落袋为安。', source: GEJU_CLASSIC_SOURCE, tier: 'classic' },
+  { id: 'wqsy', name: '武曲守垣', cond: h => h.majors('命宫').includes('武曲') && h.branch('命宫') === '卯', text: '武守命卯宫是也，余不是。将星得地，刚果断而行事有节。', source: GEJU_CLASSIC_SOURCE, tier: 'classic' },
+  { id: 'qlsc', name: '权禄生逢', cond: h => hasMut(h, '命宫', '权') && hasMut(h, '命宫', '禄'), text: '二星守命庙旺是也，陷不是。权禄相逢，财官双美。', source: GEJU_CLASSIC_SOURCE, tier: 'classic' },
+  { id: 'yrmm', name: '羊刃入庙', cond: h => h.star('擎羊') && h.star('擎羊').palace === '命宫' && inArr(h.branch('命宫'), '辰', '戌', '丑', '未'), text: '辰戌丑未守命遇吉是也。羊刃得地，威权中带刑伤，宜纪律行业。', source: GEJU_CLASSIC_SOURCE, tier: 'classic' },
+  { id: 'mlal', name: '明禄暗禄', cond: null, text: '命宫有禄，暗合宫亦有禄：明禄暗禄锦上添花。', source: GEJU_CLASSIC_SOURCE, tier: 'classic' },
+  { id: 'kmla', name: '科明暗禄', cond: null, text: '化科守命，暗合宫有禄存：科明禄暗位列三台。', source: GEJU_CLASSIC_SOURCE, tier: 'classic' },
+  { id: 'jyfj', name: '金舆扶驾', cond: null, text: '紫微守命，前后有日月来夹是也。帝座得日月夹护，尊贵显扬。', source: GEJU_CLASSIC_SOURCE, tier: 'classic' },
+  { id: 'sbfx', name: '生不逢时', cond: null, text: '命坐空亡逢廉贞是也。主有志难伸，宜以专业技能立身。', source: GEJU_CLASSIC_SOURCE, tier: 'classic', negative: true },
+  { id: 'lfls', name: '禄逢两杀', cond: null, text: '禄坐空亡又逢空劫杀星是也。财禄易得易失，宜保守。', source: GEJU_CLASSIC_SOURCE, tier: 'classic', negative: true },
+  { id: 'mlkw', name: '马落空亡', cond: null, text: '马既落亡虽禄冲会无用，主奔波。出行迁移动而少获。', source: GEJU_CLASSIC_SOURCE, tier: 'classic', negative: true },
+  { id: 'rych', name: '日月藏辉', cond: null, text: '日月反背又逢巨暗是也。光华受掩，须后天加倍努力。', source: GEJU_CLASSIC_SOURCE, tier: 'classic', negative: true },
+  { id: 'cycq', name: '财与囚仇', cond: h => inc(h.majors('命宫'), '武曲', '廉贞'), text: '武贞同守身命是也。财星与囚星相仇，理财须防纠纷。', source: GEJU_CLASSIC_SOURCE, tier: 'classic', negative: true },
+  { id: 'ysgp', name: '一生孤贫', cond: h => h.majors('命宫').includes('破军') && ['陷', '不'].includes(h.star('破军')?.brightness || ''), text: '谓破守命星陷地是也。古籍极言，今宜作「破耗需防、宜守成蓄积」解。', source: GEJU_CLASSIC_SOURCE, tier: 'classic', negative: true },
+  { id: 'jzzy', name: '君子在野', cond: null, text: '谓四杀守身命而言临陷地是也。才高而难遇，宜专业立身。', source: GEJU_CLASSIC_SOURCE, tier: 'classic', negative: true },
+  { id: 'lzhg', name: '两重华盖', cond: null, text: '谓禄存化禄坐命遇空劫是也。财禄易空，宜精神领域发挥。', source: GEJU_CLASSIC_SOURCE, tier: 'classic', negative: true },
+  { id: 'fyjh', name: '风云际会', cond: null, text: '身命虽弱二限逢禄马是也。时机到来亦可乘势而起。', source: GEJU_CLASSIC_SOURCE, tier: 'classic' },
+  { id: 'jsth', name: '锦上添花', cond: null, text: '谓限破恶星而行吉地是也。先难后易，渐入佳境。', source: GEJU_CLASSIC_SOURCE, tier: 'classic' },
+  { id: 'lsxk', name: '禄衰马困', cond: null, text: '限逢七杀、禄马空亡是也。动则多阻，宜守。', source: GEJU_CLASSIC_SOURCE, tier: 'classic', negative: true },
+  { id: 'yjhx', name: '衣锦还乡', cond: null, text: '少年不遂，四十后行墓运是也。大器晚成之应。', source: GEJU_CLASSIC_SOURCE, tier: 'classic' },
+  { id: 'kmcf', name: '枯木逢春', cond: null, text: '谓命衰限好是也。本命虽平，行运得力则发。', source: GEJU_CLASSIC_SOURCE, tier: 'classic' },
+  { id: 'thfz', name: '桃花犯主', cond: h => inc(h.majors('命宫'), '紫微', '贪狼'), text: '辅弼夹帝为上品，桃花犯主为至淫。才艺与欲望并盛，宜立品自律。', source: GEJU_CLASSIC_SOURCE, tier: 'classic', negative: true },
+  { id: 'zsdh', name: '众水朝东', cond: null, text: '文耗居寅卯，谓之众水朝东。文书与耗损相杂，宜专精一途。', source: GEJU_CLASSIC_SOURCE, tier: 'classic' },
+  { id: 'fwsth', name: '犯水桃花', cond: h => h.majors('命宫').includes('贪狼') && inArr(h.branch('命宫'), '亥', '子'), text: '贪居亥子，名为犯水桃花。情欲流动，宜守界限。', source: GEJU_CLASSIC_SOURCE, tier: 'classic', negative: true },
+  { id: 'flcz', name: '风流彩杖', cond: h => samePalace(h, '天刑', '贪狼'), text: '刑遇贪狼，号曰风流彩杖。才艺与刑伤并存，宜法务纪律。', source: GEJU_CLASSIC_SOURCE, tier: 'classic', negative: true },
+  { id: 'lsmz', name: '路上埋尸', cond: h => inc(h.majors('命宫'), '七杀', '廉贞'), text: '七杀廉贞同位，路上埋尸。古籍极言刑伤，今作「高风险行业慎行、出行谨慎」解。', source: GEJU_CLASSIC_SOURCE, tier: 'classic', negative: true },
+  { id: 'szzz', name: '水中作冢', cond: null, text: '破军暗曜同乡，水中作冢。宜防水患与意外，忌涉险。', source: GEJU_CLASSIC_SOURCE, tier: 'classic', negative: true },
+  { id: 'hdbc', name: '皇殿朝班', cond: h => h.stars('官禄').includes('太阳') && h.tri('官禄').includes('文昌'), text: '太陽會文昌於官祿，皇殿朝班，富貴全美。太阳文昌会于官禄，功名显达。', source: GEJU_CLASSIC_SOURCE, tier: 'classic' },
+  { id: 'cgqg', name: '蟾宫折桂', cond: h => h.stars('夫妻').includes('太阴') && h.tri('夫妻').includes('文曲'), text: '太陰會文曲於妻宮，蟾宮折桂，文章全盛。文章声名之应。', source: GEJU_CLASSIC_SOURCE, tier: 'classic' },
+];

@@ -1,7 +1,7 @@
 // engine.mjs —— 八字分析引擎：旺衰用忌 × 大运/流年/四节气季 × 8 维评分与建议（不重不漏）
 // 量化框架=子平旺衰中和（《滴天髓》《子平真诠》）；判词框架=盲派十神组合做功（段建业《盲派命理》）——取舍见 methodology.md
 import { STEMS, BRANCHES, STEM_WUXING, BRANCH_WUXING, WUXING, SHENG, KE, shiShen, CANGGAN, pillarsAt, jieBoundaries, dayunPlan, monthGZOf, yearGZIndex, twelveStage } from './oracle.mjs';
-import { DIMENSIONS, SHISHEN, COMBO_RULES, LIUCHONG, LIUHE, SANHE, XING, HAI, PO, ZHI_REL_TEXTS, WENCHANG, TIANYI, AGE_STAGES, BAND_ADVICE, WUXING_THEME, STEM_XIANG } from './kb.mjs';
+import { DIMENSIONS, SHISHEN, COMBO_RULES, LIUCHONG, LIUHE, SANHE, XING, HAI, PO, ZHI_REL_TEXTS, WENCHANG, TIANYI, AGE_STAGES, BAND_ADVICE, WUXING_THEME, STEM_XIANG, TIAOHOU, TIAOHOU_MONTHS, TIAOHOU_SOURCE, TIAOHOU_PENDING, BAGE, BAGE_SOURCE, LIUQIN, GONGWEI, TIANDE, YUEDE, SHENSHA_LEVEL, SHENSHA_CAVEAT } from './kb.mjs';
 import { lunar2solar } from 'lunar-lite';
 
 const clamp = v => Math.max(0, Math.min(100, Math.round(v)));
@@ -204,10 +204,54 @@ export function analyze(chart) {
   }
   relLines.forEach((l, i) => push({ id: `rel:${i}:${l.type}`, text: l.text }));
   combos.forEach(c => push({ id: `combo:${c.id}`, text: `【${c.name}】${c.text}（${c.source}）` }));
+  // ── v1.1 典籍深化层：调候 / 八格 / 六亲 / 天月二德 ──
+  // 全部只生成判词，不写入 dims 评分：排盘与旺衰量化保持不变，已验证内核零改动。
+  const monthBranchName = BRANCHES[branchIdx[1]], dayStemName = STEMS[dayStem];
+  const tiao = (TIAOHOU[dayStemName] || {})[monthBranchName] || null;
+  const tiaoLines = [];
+  if (tiao) {
+    const hit = tiao.yong.filter(hasStem);
+    tiaoLines.push({ id: 'tiaohou:main', text: `【调候·穷通宝鉴】${dayStemName}日主生于${monthBranchName}月：喜用${tiao.yong.join('、')}。${tiao.note}` });
+    tiaoLines.push({ id: 'tiaohou:state', text: hit.length
+      ? `调候有应：原局见${hit.join('、')}，调候之力有着落，以上喜用可后天顺势加强。`
+      : `调候虚浮：原局未见${tiao.yong.join('、')}透干通根，古籍称「调候虚浮」，宜从行业、方位、作息与色彩后天补之。` });
+    tiaoLines.push({ id: 'tiaohou:src', text: `出处：${TIAOHOU_SOURCE}。异文提示：${TIAOHOU_PENDING[0]}` });
+  }
+  // 月令本气定格（工程化简化；真格成败须逐柱人工核验，报告如实标注）
+  const monthSS = brMainSS[1];
+  const bageKey = ['正官', '七杀', '食神', '伤官'].includes(monthSS) ? monthSS
+    : ['正财', '偏财'].includes(monthSS) ? '财'
+    : ['正印', '偏印'].includes(monthSS) ? '印'
+    : ['比肩', '劫财'].includes(monthSS) ? '建禄'
+    : ['辰', '戌', '丑', '未'].includes(monthBranchName) ? '杂气' : null;
+  const bage = bageKey ? BAGE[bageKey] : null;
+  const bageLines = [];
+  if (bage) {
+    bageLines.push({ id: 'bage:name', text: `【月令定格·${bage.name}】按月令本气十神「${monthSS}」定格；此为工程化简化，真格成败须逐柱核验。` });
+    bageLines.push({ id: 'bage:cheng', text: `成格：${bage.cheng}` });
+    bageLines.push({ id: 'bage:bai', text: `败格：${bage.bai}` });
+    bageLines.push({ id: 'bage:jiu', text: `救应：${bage.jiu}` });
+    bageLines.push({ id: 'bage:yun', text: `行运喜忌：${bage.yun}` });
+    bageLines.push({ id: 'bage:advice', text: `立身建议：${bage.advice}（出处：${BAGE_SOURCE}）` });
+  }
+  const liuqinLines = [];
+  for (let i = 0; i < 4; i++) {
+    const ss = stemSS[i], lq = LIUQIN[ss];
+    if (!lq) continue;
+    liuqinLines.push({ id: `liuqin:${i}:${ss}`, text: `六亲｜${posName[i]}天干${STEMS[stemIdx[i]]}（${ss}）：${gender === '男' ? lq.male : lq.female}；${GONGWEI[i].name}为${GONGWEI[i].kin}（约 ${GONGWEI[i].va}），${GONGWEI[i].note}。${lq.palace}。` });
+  }
+  const shenshaLines = [];
+  const td = TIANDE[monthBranchName], yd = YUEDE[monthBranchName];
+  const hasGan = g => stemIdx.some(s => STEMS[s] === g);
+  if (td && hasGan(td)) shenshaLines.push({ id: 'ss:tiande', text: `【天德贵人】${monthBranchName}月见天干${td}（四柱透出）：可靠度「${SHENSHA_LEVEL.天德贵人}」，主心地仁厚、逢凶有救。` });
+  if (yd && hasGan(yd)) shenshaLines.push({ id: 'ss:yuande', text: `【月德贵人】${monthBranchName}月见天干${yd}（四柱透出）：可靠度「${SHENSHA_LEVEL.月德贵人}」，主宽厚包容、贵人暗助。` });
+  if (shenshaLines.length) shenshaLines.push({ id: 'ss:caveat', text: SHENSHA_CAVEAT });
+  [...tiaoLines, ...bageLines, ...liuqinLines, ...shenshaLines].forEach(push);
   return {
     pillars, stemIdx, branchIdx, stemSS, brMainSS, dayStem, dayXing,
     strength, strong, weak, yongSet, jiSet, yongNote, missing, wxCount,
     dims, lines, combos, relLines, tianyi: ctx.tianyi, wenchang: ctx.wenchang, diaohou: ctx.diaohou,
+    tiao, tiaoLines, bageKey, bage, bageLines, liuqinLines, shenshaLines,
     baziYear: pillars.baziYear, gender,
   };
 }

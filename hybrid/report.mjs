@@ -19,7 +19,7 @@ export function writeHybridCsv(p, hybrid) {
   return `${rows.length}年×${head.length}列`;
 }
 
-export function writeHybridMd(p, hybrid, focusYear) {
+export function writeHybridMd(p, hybrid, focusYear, zwRep, bzRep) {
   const L = [`# 双盘互证 · 紫微斗数 × 八字命理（${hybrid.align.name || ''}）`, '',
     `- 覆盖：农历 ${hybrid.meta.yearsRange[0]}-${hybrid.meta.yearsRange[1]} 年（虚岁 ${hybrid.align.years[0].va}-${hybrid.align.years[hybrid.align.years.length - 1].va}，共 ${hybrid.meta.span} 年）`,
     `- 紫微：命宫 ${hybrid.ziwei.soul}｜身宫 ${hybrid.ziwei.body}｜${hybrid.ziwei.fiveElements}｜八字 ${hybrid.ziwei.chineseDate}`,
@@ -51,9 +51,13 @@ export function writeHybridMd(p, hybrid, focusYear) {
   const sy = synthYear(y, hybrid.metrics.perDim);
   L.push(`## ${y.lunarYear} 年合成详批（虚岁 ${sy.va}·${y.ganzhi}年）`, '',
     `本年紫微大限：${y.zwDecade.range ? `${y.zwDecade.palace}宫（${y.zwDecade.range.join('-')} 岁）` : y.zwDecade.palace}｜八字大运：${y.bzDayun.gz === '童蒙限' ? '未上运' : y.bzDayun.gz}`, '');
+  const zy = zwRep && zwRep.table.years.find(v => v.lunarYear === y.lunarYear);
+  const by = bzRep && bzRep.table.years.find(v => v.lunarYear === y.lunarYear);
   for (const id of DIM_IDS) {
     const d = sy.dims[id];
     L.push(`### ${DIM_NAMES[id]}（合成 ${d.blended} 分·${d.blendedBand === 'hi' ? '旺' : d.blendedBand === 'mid' ? '平' : '弱'}｜置信度 ${d.confidence}）`, '', d.summary, '');
+    if (zy) L.push('**紫微本维建议**：', ...zy.dims[id].sugg.map(s => `- ${s.text}`), '');
+    if (by) L.push('**八字本维建议**：', ...by.dims[id].sugg.map(s => `- ${s.text}`), '');
   }
   L.push('---', '',
     '> 免责声明：本报告为紫微斗数与八字两套独立古典体系的工程化模型交叉比对，共振不等于必然、分歧不代表出错，全部内容仅供自我反思与规划参考，不构成医疗、投资、法律或心理建议。', '');

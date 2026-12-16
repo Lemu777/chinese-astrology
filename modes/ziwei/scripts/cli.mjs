@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // cli.mjs —— 紫微斗数排盘 CLI：交互 HTML + JSON 全量数据 + CSV 年表 + 流年详批 MD
-import { fullReport } from '../assets/engine.mjs';
+import { fullReport, palN } from '../assets/engine.mjs';
 import { buildHtml } from '../assets/bundle.mjs';
 import { DIMENSIONS } from '../assets/kb.mjs';
 import { writeFileSync, mkdirSync } from 'fs';
@@ -106,7 +106,7 @@ function yearMarkdown(input, ana, y) {
   const L = [`# 紫微斗数 · ${y.lunarYear} 年流年详批（${input.name}）`, '',
     `- 出生：公历 ${ana.solarDate}｜农历 ${ana.lunarDate}｜${ana.time}`,
     `- 命宫 ${ana.soul}｜身宫 ${ana.body}｜${ana.fiveElements}｜八字 ${ana.chineseDate}`,
-    `- 本年：${y.ganzhi}年（农历 ${y.lunarYear}）｜虚岁 ${y.virtualAge}｜大限 ${y.decade.childhood ? '童限' : y.decade.palace + '宫（' + y.decade.range.join('-') + '岁）'}｜流年命宫落本命 ${y.yearPalace.name} 宫`,
+    `- 本年：${y.ganzhi}年（农历 ${y.lunarYear}）｜虚岁 ${y.virtualAge}｜大限 ${y.decade.childhood ? '童限' : palN(y.decade.palace) + '（' + y.decade.range.join('-') + '岁）'}｜流年命宫落本命 ${palN(y.yearPalace.name)}`,
     '', '## 流年总论', '', y.theme, ''];
   const mus = ['禄', '权', '科', '忌'].filter(m => y.mutagen[m]).map(m => `- **${y.mutagen[m]}** 化${m}`);
   L.push('## 流年四化', '', mus.join('\n'), '', '## 八维运势与建议', '');

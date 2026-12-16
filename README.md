@@ -1,8 +1,23 @@
-# chinese-astrology · 紫微斗数 × 八字 · 双盘互证
+# chinese-astrology · 紫微斗数 × 八字 · 双盘互证 · 完整命书
 
-A single agent skill with **three modes**: a verified **Zi Wei Dou Shu (紫微斗数)** engine, a verified **BaZi (八字)** engine, and a **hybrid mode** that feeds the same birth data through both engines and cross-validates the results year by year across 8 life dimensions.
+A single agent skill with **four modes**: a verified **Zi Wei Dou Shu (紫微斗数)** engine, a verified **BaZi (八字)** engine, a **hybrid mode** that cross-validates both year by year across 8 life dimensions, and a **full-book mode** that threads everything into one sourced long-form life book. v1.1 adds a sourced classical-text layer (below).
 
-> 紫微斗数排盘 ｜ 八字排盘 ｜ 双盘互证（同盘同问、逐年对齐、共振/分歧判定）
+> 紫微斗数排盘 ｜ 八字排盘 ｜ 双盘互证（同盘同问、逐年对齐、共振/分歧判定）｜ 完整命书（六卷长篇、逐条标注典籍出处）
+
+## v1.1 典籍深化层（全部可核验，逐条标注等级）
+
+新增内容**只进判词与解读，不参与安星、排盘与评分**，历史验证结果保持不变。
+
+| 体系 | 新增 | 来源 | 等级 |
+|---|---|---|---|
+| 紫微 | 《全书》原文格局 47 条、十四主星分宫断语 | [维基文库《紫微斗數全書·卷一》](https://zh.wikisource.org/wiki/紫微斗數全書/卷一) | 古籍原文（最高） |
+| 紫微 | 四化落十二宫 | [紫微麥](https://www.ziwei.my/?p=14146/)、[星尘算命](https://m-zw.kvov.com/sswzx.php?id=5323333666655555735) | 近现代整理（参考级，已单独标注） |
+| 八字 | 《穷通宝鉴》十干十二月 120 组调候 | [维基文库《穷通宝鉴》](https://zh.wikisource.org/zh-hant/窮通寶鑑) | 原典（甲木、丁火各月已逐字回核） |
+| 八字 | 《子平真诠》八格成/败/救应/取运 | [算准网](http://suanzhun.net/book/300.html) | 原典 |
+| 八字 | 十神六亲与宫位类象、《三命通会》判词 | 维基文库等 | 原典 |
+| 八字 | 天德/月德贵人 | [卜易居](https://www.buyiju.com/bzzs/szss.html) | 高（相对），仅作辅助象 |
+
+**诚实性纪律**：异文单列不冒充定本（甲木卯月调候三说）；原典用语保留（「伤官见官，祸患百端」而非民间「为祸百端」）；「英雄独压万人」归回原典「二月甲木阳刃驾杀见财」条；神煞分级，红艳/十恶大败/孤鸾/阴阳差错等民俗堆砌不纳入主判词；段建业原著、王亭之/陆斌兆讲义原书未取得，网络整理只作旁注。
 
 ## Why
 
@@ -48,6 +63,17 @@ node scripts/hybrid.mjs --solar 1987-10-31 --time 6 --gender 男 --out-dir OUT
 # --years 82 (40-120) forces BOTH engines to the same horizon;
 # --day-divide is forced onto both engines (default current, blind-school);
 # --focus-year 2026 picks the synthesis year; --no-html skips the interactive page.
+```
+
+**Mode 4 — Full life book (v1.1)**
+
+```bash
+node scripts/full-book.mjs --solar 1987-10-31 --time 6 --gender 男 --out-dir OUT
+# One sourced Markdown: 卷一 紫微命盘（十二宫逐宫 + 古籍格局 + 分宫断语）
+#                      卷二 八字命局（调候120组 + 八格 + 六亲 + 神煞）
+#                      卷三 大限×大运  卷四 逐年逐季双盘详批
+#                      卷五 八维一生走势  卷六 重点年与综合建议
+# --no-year-detail 出 43KB 速览版；默认全量约 4MB（82 年逐年逐季）。
 ```
 
 Each mode writes self-contained artifacts to `--out-dir`:
