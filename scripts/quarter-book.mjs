@@ -8,6 +8,7 @@ import { fullReport as zwFull } from '../modes/ziwei/assets/engine.mjs';
 import { fullReport as bzFull } from '../modes/bazi/assets/engine.mjs';
 import { buildHybrid, DIM_IDS, DIM_NAMES } from '../hybrid/engine.mjs';
 import { narrateQuarter } from './narrative.mjs';
+import { narrateQuarterEvidence } from './evidence_narrative.mjs';
 import { shiShen, STEMS } from '../modes/bazi/assets/oracle.mjs';
 import { writeFileSync, mkdirSync } from 'fs';
 import { join, resolve } from 'path';
@@ -40,6 +41,13 @@ const A = {};
 for (let i = 0; i < argv.length; i++)
   if (argv[i].startsWith('--')) A[argv[i].slice(2)] = (argv[i + 1] === undefined || argv[i + 1].startsWith('--')) ? true : argv[++i];
 
+// 宫名去重：'命宫' 不再拼成 '命宫宫'
+function palN(n){ return !n ? n : (n.endsWith('宫') ? n : n + '宫'); }
+
+// 跨季共享的叙述上下文（底色去重用），每次运行重置
+global.__narrCtx = {};
+
+const USE_EVIDENCE = A['evidence'] !== false && !A['template']; // 默认证据驱动；--template 切回旧模板对照
 const endAge = Math.min(119, Math.max(10, Math.round(+A['end-age'] || 100)));
 const SPAN = endAge + 1; // 虚岁 1..endAge+1 = 周岁 0..endAge
 const input = {
@@ -121,8 +129,8 @@ function buildQuarterBook(input, zw, bz, H, endAge, withDetail) {
     const zy = zByYear.get(y.lunarYear), by = bByYear.get(y.lunarYear);
     if (!zy || !by) continue;
     L.push(`# ${y.lunarYear} 年（${y.ganzhi}）· 虚岁 ${y.va} / 周岁 ${y.va - 1}`, '');
-    L.push(`- 紫微大限：${zy.decade.childhood ? '童限（未交大限，家庭主导）' : `${zy.decade.palace}宫（${zy.decade.range.join('-')}岁）`}｜八字大运：${by.dayun.pre ? '童蒙限（未上运）' : `${by.dayun.gz}（${by.dayun.range.join('-')}岁，约 ${by.dayun.startYear} 年起）`}`);
-    L.push(`- 流年命宫：本命${zy.yearPalace.name}宫（${zy.yearPalace.stars.join('、') || '空宫借对宫'}）｜${mutText(zy)}｜流年干见${by.yearShi}｜${by.stage.theme}`);
+    L.push(`- 紫微大限：${zy.decade.childhood ? '童限（未交大限，家庭主导）' : `${palN(zy.decade.palace)}（${zy.decade.range.join('-')}岁）`}｜八字大运：${by.dayun.pre ? '童蒙限（未上运）' : `${by.dayun.gz}（${by.dayun.range.join('-')}岁，约 ${by.dayun.startYear} 年起）`}`);
+    L.push(`- 流年命宫：本命${palN(zy.yearPalace.name)}（${zy.yearPalace.stars.join('、') || '空宫借对宫'}）｜${mutText(zy)}｜流年干见${by.yearShi}｜${by.stage.theme}`);
     L.push(`- 流年总论：${zy.theme}`);
     L.push('');
 
@@ -173,22 +181,37 @@ function buildQuarterBook(input, zw, bz, H, endAge, withDetail) {
       L.push(`### 第 ${seasonNo} 季 · ${season.name}季｜公历约 ${bq.solar}｜农历 ${zq.months.join('、')}`, '');
       L.push(`**季令**：${season.wx}当令——${season.note}。本季月令干支：${bq.monthsGZ.join('、')}。`);
       L.push('');
-      // 叙述层：把分数、四化、运限翻译成人话，并生成可执行清单
-      const N = narrateQuarter({
+      // 叙述层：证据驱动（默认）或旧模板（--template 对照）
+      // narrCtx 全书复用同一对象：证据驱动层用它在跨季之间记住"底色已提示过"，避免复读
+      if (!global.__narrCtx) global.__narrCtx = {};
+      const narrCtx = global.__narrCtx;
+      Object.assign(narrCtx, {
         zy, by, zq, bq, qi, qdims,
         top: { ...top, name: DIM_NAMES[top.id] },
         bottom: { ...bottom, name: DIM_NAMES[bottom.id] },
         sorted: sorted.map(s => ({ ...s, name: DIM_NAMES[s.id] })),
         zAvg, bAvg, hAvg, trend, agree, child, ba,
+        lifeAge: y.va - 1, stageTheme: by.stage.theme, stageAdvice: by.stage.advice,
         dayunShishen: by.dayun.pre ? null : shiShen(ba.dayStem, Math.max(0, STEMS.indexOf(by.dayun.gz[0]))),
         seasonName: season.name, seasonNote: season.note,
         mutPalace: starPalace,
       });
+      const N = USE_EVIDENCE ? narrateQuarterEvidence(narrCtx) : narrateQuarter(narrCtx);
       L.push('**这季怎么说**', '');
       L.push(N.opening, '');
       for (const para of N.story.split('\n')) L.push(para, '');
       L.push(`> 一句话提醒：${N.focus}。`);
+      if (USE_EVIDENCE && N.lead) L.push(`> 本季主线（按证据强度，非分数）：${N.lead}。`);
       L.push(`> 数据底稿：两套体系八维均分 紫微 ${zAvg} / 八字 ${bAvg}，合成 ${hAvg}；最旺【${DIM_NAMES[top.id]}】${top.blended}（紫 ${top.zs} / 八 ${top.bs}），最弱【${DIM_NAMES[bottom.id]}】${bottom.blended}（紫 ${bottom.zs} / 八 ${bottom.bs}）。${agree}。`);
+      // 可追溯附录：每条结论的盘面证据出处（开源调研要求"可回答从哪宫哪星推出"）
+      if (USE_EVIDENCE && N.trace?.length) {
+        L.push('', '<details><summary>本季推理依据（点击展开）</summary>', '');
+        for (const t of N.trace) {
+          L.push(`- **${t.dim}**：${t.claim}`);
+          L.push(`  - 置信度 ${t.confidence}｜依据：${t.evidence.join('；')}`);
+        }
+        L.push('', '</details>');
+      }
       L.push('');
       L.push('**八维合成评分**（紫微 / 八字 / 合成 · 档位）', '');
       L.push('| 维度 | 紫微 | 八字 | 合成 | 档位 | 全年互证等级 |');

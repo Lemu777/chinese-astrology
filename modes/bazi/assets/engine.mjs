@@ -96,8 +96,16 @@ export function analyze(chart) {
   else if (weak) { yongSet = [shengWo, dayXing]; jiSet = [keWo, woSheng, woKe]; yongNote = '身弱：喜印（生）、比劫（扶）以助其身'; }
   else {
     yongSet = missing.length ? [missing[0]] : [woKe, woSheng];
-    jiSet = WUXING.filter(x => wxCount[x] === Math.max(...WUXING.map(v => wxCount[v]))).slice(0, 1);
-    yongNote = '中和：取命中缺弱之行补其缺，忌过旺之行';
+    // 修复记录：原忌神取「最旺行」，当最旺行恰为财/食伤（已被列为喜用）时，
+    // 会出现「同一行既喜又忌」的自相矛盾（本案壬水生巳月：火为财又最旺）。
+    // 中和格喜忌必须互斥：忌神只在非喜用行中取最旺者，都不存在则不论忌。
+    const maxCount = Math.max(...WUXING.map(v => wxCount[v]));
+    jiSet = WUXING.filter(x => !yongSet.includes(x) && wxCount[x] === maxCount).slice(0, 1);
+    if (!jiSet.length) {
+      const rest = WUXING.filter(x => !yongSet.includes(x)).sort((a, b) => wxCount[b] - wxCount[a]);
+      if (rest.length && wxCount[rest[0]] > 0.05) jiSet = [rest[0]];
+    }
+    yongNote = '中和：取命中缺弱之行补其缺，忌过旺之行（喜忌互斥）';
   }
   const favor = x => (yongSet.includes(x) ? 1 : jiSet.includes(x) ? -0.8 : 0.25);
   // ── 神煞与组合上下文 ──

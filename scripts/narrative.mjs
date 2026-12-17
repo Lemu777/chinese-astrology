@@ -356,6 +356,9 @@ const SEASON_OPEN = {
   冬: '天寒宜藏，这季慢下来反而对，',
 };
 
+// 宫名去重
+function palN(n){ return !n ? n : (n.endsWith('宫') ? n : n + '宫'); }
+
 function hash(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); }
 function pick(a, seed) { return a[hash(String(seed)) % a.length]; }
 export function stageOf(va) { return LIFE_FOCUS.find(s => va >= s[0] && va <= s[1]) || LIFE_FOCUS[LIFE_FOCUS.length - 1]; }
@@ -387,7 +390,7 @@ export function narrateQuarter(ctx) {
     : `${dyGZ} 这步大运，走的是「${SS_PLAIN[dySS] || '阶段转换'}」${ba.yongSet.includes(STEM_WX[dyGZ[0]]) ? '，这步运对你相对有利，可以主动些' : ba.jiSet.includes(STEM_WX[dyGZ[0]]) ? '，这步运压力偏大，宜收着点、把基础打牢' : '，好坏参半，关键看流年引动'}`;
   const dzPlain = zy.decade.childhood
     ? '紫微还在童限，家庭与养育环境主导'
-    : `${zy.decade.palace}宫大限（${zy.decade.range.join('-')}岁），这十年的生活重心落在「${(ageBand === 'senior' ? PALACE_SHORT : PALACE_PLAIN)[zy.decade.palace] || zy.decade.palace}」${ageBand === 'senior' ? '相关事务上，退休阶段更偏经验传承与生活质量' : ''}`;
+    : `${palN(zy.decade.palace)}大限（${zy.decade.range.join('-')}岁），这十年的生活重心落在「${(ageBand === 'senior' ? PALACE_SHORT : PALACE_PLAIN)[zy.decade.palace] || zy.decade.palace}」${ageBand === 'senior' ? '相关事务上，退休阶段更偏经验传承与生活质量' : ''}`;
 
   // 流年命宫与四化人话
   const stars = zy.yearPalace.stars || [];

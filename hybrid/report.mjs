@@ -19,6 +19,9 @@ export function writeHybridCsv(p, hybrid) {
   return `${rows.length}年×${head.length}列`;
 }
 
+// 宫名去重：'命宫' 不再拼成 '命宫宫'
+function palN(n){ return !n ? n : (n.endsWith('宫') ? n : n + '宫'); }
+
 export function writeHybridMd(p, hybrid, focusYear, zwRep, bzRep) {
   const L = [`# 双盘互证 · 紫微斗数 × 八字命理（${hybrid.align.name || ''}）`, '',
     `- 覆盖：农历 ${hybrid.meta.yearsRange[0]}-${hybrid.meta.yearsRange[1]} 年（虚岁 ${hybrid.align.years[0].va}-${hybrid.align.years[hybrid.align.years.length - 1].va}，共 ${hybrid.meta.span} 年）`,
@@ -45,12 +48,12 @@ export function writeHybridMd(p, hybrid, focusYear, zwRep, bzRep) {
     '### 冲突年（一旺一弱，置信度低）', '', fmt(ev.conflicts), '');
 
   L.push('## 大限 × 大运对齐', '', '| 虚岁 | 紫微大限 | 八字大运 | 覆盖农历年 |', '|---|---|---|---|',
-    ...hybrid.timeline.map(s => `| ${s.from}-${s.to} | ${s.zwRange ? `${s.zwPalace}宫(${s.zwRange.join('-')})` : s.zwPalace} | ${s.bzGZ === '童蒙限' ? '童蒙限' : `${s.bzGZ}(${s.bzRange.join('-')})`} | ${s.years[0]}-${s.years[s.years.length - 1]} |`), '');
+    ...hybrid.timeline.map(s => `| ${s.from}-${s.to} | ${s.zwRange ? `${palN(s.zwPalace)}(${s.zwRange.join('-')})` : s.zwPalace} | ${s.bzGZ === '童蒙限' ? '童蒙限' : `${s.bzGZ}(${s.bzRange.join('-')})`} | ${s.years[0]}-${s.years[s.years.length - 1]} |`), '');
 
   const y = hybrid.align.years.find(v => v.lunarYear === focusYear) || hybrid.align.years[hybrid.align.years.length - 1];
   const sy = synthYear(y, hybrid.metrics.perDim);
   L.push(`## ${y.lunarYear} 年合成详批（虚岁 ${sy.va}·${y.ganzhi}年）`, '',
-    `本年紫微大限：${y.zwDecade.range ? `${y.zwDecade.palace}宫（${y.zwDecade.range.join('-')} 岁）` : y.zwDecade.palace}｜八字大运：${y.bzDayun.gz === '童蒙限' ? '未上运' : y.bzDayun.gz}`, '');
+    `本年紫微大限：${y.zwDecade.range ? `${palN(y.zwDecade.palace)}（${y.zwDecade.range.join('-')} 岁）` : y.zwDecade.palace}｜八字大运：${y.bzDayun.gz === '童蒙限' ? '未上运' : y.bzDayun.gz}`, '');
   const zy = zwRep && zwRep.table.years.find(v => v.lunarYear === y.lunarYear);
   const by = bzRep && bzRep.table.years.find(v => v.lunarYear === y.lunarYear);
   for (const id of DIM_IDS) {

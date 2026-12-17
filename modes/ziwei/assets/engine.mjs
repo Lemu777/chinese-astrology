@@ -93,7 +93,7 @@ export function analyze(a) {
       lines.push({ id: 'borrow', text: `本宫无主星（空宫），论断借对宫${opp.name}（${opp.majorStars.map(s => s.name).join('、') || '亦空'}），力量约六成，吉凶随大限流年波动` });
       for (const st of opp.majorStars) {
         const t = STAR_TEXTS[st.name] || {};
-        lines.push({ id: 'bw:' + st.name, text: `借${opp.name}宫${st.name}${st.brightness || ''}论断：${t.traits}。${t[field] || ''}（借星力量减弱）` });
+        lines.push({ id: 'bw:' + st.name, text: `借${palN(opp.name)}${st.name}${st.brightness || ''}论断：${t.traits}。${t[field] || ''}（借星力量减弱）` });
       }
     }
     lines.push({ id: 'topic', text: `宫位主题：${PALACE_TOPICS[p.name]}。宫干${p.heavenlyStem}${p.earthlyBranch}` });
@@ -113,18 +113,18 @@ export function analyze(a) {
       const p = a.palaces.find(x => x.name === pn);
       const opp = a.palaces.find(x => x.index === (p.index + 6) % 12);
       const src = p.majorStars.length ? p : opp;
-      if (!p.majorStars.length) ls.push({ id: `${d.id}:empty:${pn}`, text: `${pn}宫无主星，借对宫论断：${src.majorStars.map(s => s.name).join('、') || '对宫亦空'}` });
+      if (!p.majorStars.length) ls.push({ id: `${d.id}:empty:${pn}`, text: `${palN(pn)}无主星，借对宫论断：${src.majorStars.map(s => s.name).join('、') || '对宫亦空'}` });
       for (const st of src.majorStars) {
         const t = STAR_TEXTS[st.name] || {};
-        ls.push({ id: `${d.id}:${pn}:${st.name}`, text: `${pn}宫坐${st.name}${st.brightness || ''}${st.mutagen ? '（化' + st.mutagen + '）' : ''}：${t[fieldOf(d.id)] || t.traits}。${t.advice || ''}` });
+        ls.push({ id: `${d.id}:${pn}:${st.name}`, text: `${palN(pn)}坐${st.name}${st.brightness || ''}${st.mutagen ? '（化' + st.mutagen + '）' : ''}：${t[fieldOf(d.id)] || t.traits}。${t.advice || ''}` });
       }
       for (const st of p.minorStars) if (MINOR_TEXTS[st.name] && /禄存|天马|昌|曲|辅|弼|魁|钺|羊|陀|火|铃|空|劫/.test(st.name))
-        ls.push({ id: `${d.id}:${pn}:mn:${st.name}`, text: `${pn}宫见${st.name}：${MINOR_TEXTS[st.name]}` });
+        ls.push({ id: `${d.id}:${pn}:mn:${st.name}`, text: `${palN(pn)}见${st.name}：${MINOR_TEXTS[st.name]}` });
     }
     life[d.id] = dedup(ls);
   }
   const natalMut = [];
-  for (const p of a.palaces) for (const s of [...p.majorStars, ...p.minorStars]) if (s.mutagen) natalMut.push(`${s.name}化${s.mutagen}（${p.name}宫）`);
+  for (const p of a.palaces) for (const s of [...p.majorStars, ...p.minorStars]) if (s.mutagen) natalMut.push(`${s.name}化${s.mutagen}（${palN(p.name)}）`);
   return {
     soul: a.soul, body: a.body, fiveElements: a.fiveElementsClass,
     solarDate: a.solarDate, lunarDate: a.lunarDate, chineseDate: a.chineseDate,
@@ -227,7 +227,7 @@ export function buildLifeTable(a, opts = {}) {
     const yp = a.palaces.find(p => p.index === yearIdx);
     const ypStars = yp.majorStars.map(s => s.name);
     const firstOfYear = dp && dp.decadal.range[0] === va;
-    const theme = `流年命宫在${yearBr}，落本命${yp.name}宫，坐${ypStars.join('、') || '空宫（借' + a.palaces.find(x => x.index === (yp.index + 6) % 12).name + '）'}。${firstOfYear ? `本年进入${dp.name}宫大限（${dp.decadal.range[0]}-${dp.decadal.range[1]}岁）。` : ''}${ypStars.filter(s => STAR_TEXTS[s]).map(s => STAR_TEXTS[s].traits).join('')}`;
+    const theme = `流年命宫在${yearBr}，落本命${palN(yp.name)}，坐${ypStars.join('、') || '空宫（借' + a.palaces.find(x => x.index === (yp.index + 6) % 12).name + '）'}。${firstOfYear ? `本年进入${palN(dp.name)}大限（${dp.decadal.range[0]}-${dp.decadal.range[1]}岁）。` : ''}${ypStars.filter(s => STAR_TEXTS[s]).map(s => STAR_TEXTS[s].traits).join('')}`;
     const mutMap = {};
     yearMut.forEach((s, i) => mutMap[MUS[i]] = s);
     // 年内跨维度文本去重（band 建议逐维不同，不漏；事件建议先到先得，不重）
@@ -252,7 +252,7 @@ function yearSugg(a, h, d, score, yearMut, yearStem, yp) {
   out.push({ id: `band:${d.id}`, text: score >= 70 ? d.hi : score >= 40 ? d.mid : d.lo, tag: score >= 70 ? 'high' : score >= 40 ? 'mid' : 'low' });
   if (ps.has(yp.name)) {
     const stars = yp.majorStars.map(s => s.name);
-    out.push({ id: `yp:${d.id}`, text: `流年命宫入本命${yp.name}宫${stars.length ? '，坐' + stars.join('、') : ''}：该领域为本年重心，宜主动经营${d.name}相关事务` });
+    out.push({ id: `yp:${d.id}`, text: `流年命宫入本命${palN(yp.name)}${stars.length ? '，坐' + stars.join('、') : ''}：该领域为本年重心，宜主动经营${d.name}相关事务` });
     for (const st of yp.majorStars) {
       const sp = STAR_PALACE[st.name] && STAR_PALACE[st.name][yp.name];
       if (sp) out.push({ id: `sp:${d.id}:${st.name}`, text: `【诸星问答论·${st.name}在${palN(yp.name)}】${sp}` });
@@ -260,7 +260,7 @@ function yearSugg(a, h, d, score, yearMut, yearStem, yp) {
   }
   for (const [pn] of d.palaces) {
     for (const st of [...a.palaces.find(x => x.name === pn).majorStars]) {
-      if (st.mutagen) out.push({ id: `natal:${d.id}:${st.name}`, text: `生年${st.name}化${st.mutagen}在${pn}宫：${SIHUA_STAR[st.name]?.[st.mutagen] || SIHUA[st.mutagen]?.base}，此为先天基调，行运触发时应验更明显` });
+      if (st.mutagen) out.push({ id: `natal:${d.id}:${st.name}`, text: `生年${st.name}化${st.mutagen}在${palN(pn)}：${SIHUA_STAR[st.name]?.[st.mutagen] || SIHUA[st.mutagen]?.base}，此为先天基调，行运触发时应验更明显` });
     }
   }
   yearMut.forEach((star, i) => {

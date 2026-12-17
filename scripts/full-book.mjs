@@ -53,6 +53,9 @@ if (!/^\d{4}-\d{1,2}-\d{1,2}$/.test(input.date)) die('必须提供 --solar YYYY-
 if (!['男', '女'].includes(input.gender)) die('--gender 只能是 男 或 女');
 if (!(input.timeIndex >= 0 && input.timeIndex <= 12)) die('--time 范围 0-12');
 
+// 宫名去重
+function palN(n){ return !n ? n : (n.endsWith('宫') ? n : n + '宫'); }
+
 const t0 = Date.now();
 const zw = zwFull(input, { endVirtual: span });
 const bz = bzFull(input, { endVa: span });
@@ -146,7 +149,7 @@ function buildBook(input, zw, bz, H, focus, withYearDetail) {
   }
   for (const s of zSegs) {
     const p = za.palaces.find(x => x.name === s.palace);
-    L.push(`- **${s.palace}宫（${s.from}-${s.to} 岁，${s.years[0]}-${s.years[s.years.length - 1]}）**：${p ? p.major.map(m => m.name + (m.brightness || '')).join('、') || '空宫借对宫' : '童限以家庭环境为主'}${p ? `｜宫评分 ${p.score}` : ''}`);
+    L.push(`- **${palN(s.palace)}（${s.from}-${s.to} 岁，${s.years[0]}-${s.years[s.years.length - 1]}）**：${p ? p.major.map(m => m.name + (m.brightness || '')).join('、') || '空宫借对宫' : '童限以家庭环境为主'}${p ? `｜宫评分 ${p.score}` : ''}`);
   }
   L.push('', '### 3.2 八字大运（十年干支）', '');
   for (const s of bz.table.steps) {
@@ -172,7 +175,7 @@ function buildBook(input, zw, bz, H, focus, withYearDetail) {
       const zy = zByYear.get(y.lunarYear), by = bByYear.get(y.lunarYear);
       const sy = synthYear(y, H.metrics.perDim);
       L.push(`### ${y.lunarYear} 年（${y.ganzhi}）· 虚岁 ${y.va}`, '');
-      L.push(`- 紫微大限：${y.zwDecade.range ? y.zwDecade.palace + '宫（' + y.zwDecade.range.join('-') + '岁）' : '童限'}｜八字大运：${y.bzDayun.gz === '童蒙限' ? '未上运' : y.bzDayun.gz}`);
+      L.push(`- 紫微大限：${y.zwDecade.range ? palN(y.zwDecade.palace) + '（' + y.zwDecade.range.join('-') + '岁）' : '童限'}｜八字大运：${y.bzDayun.gz === '童蒙限' ? '未上运' : y.bzDayun.gz}`);
       if (zy) L.push(`- 紫微流年命宫：${zy.yearPalace.name}（${zy.yearPalace.stars.join('、') || '空宫'}）｜流年四化：${Object.entries(zy.mutagen).map(([m, s]) => s + '化' + m).join('、') || '无'}`);
       if (by) L.push(`- 八字流年干十神：${by.yearShi}｜${by.stage.theme}`);
       L.push('', '**流年总论**', '', zy ? zy.theme : (by ? by.theme : ''), '');
