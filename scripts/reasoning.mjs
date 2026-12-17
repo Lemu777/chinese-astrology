@@ -17,6 +17,23 @@ const DIM_NAMES = {
   health: '身体健康', study: '学业进修', social: '人际社交', mind: '心境精神',
 };
 
+// 流派归属：把证据出处映射到可核验的流派/典籍，用于「流派验证」展示。
+function traditionOf(ref = {}) {
+  const s = (ref.source || '') + ' ' + (ref.tier || '');
+  if (/紫微/.test(s)) {
+    if (/四化/.test(s)) return '中州派·四化';
+    if (/格局/.test(s)) return '三合派·格局';
+    return '三合派·《紫微斗数全书》';
+  }
+  if (/穷通宝鉴|调候/.test(s)) return '《穷通宝鉴》调候';
+  if (/子平真诠|格局/.test(s)) return '《子平真诠》格局';
+  if (/渊海子平/.test(s)) return '《渊海子平》';
+  if (/六亲/.test(s)) return '《三命通会》六亲';
+  if (/神煞/.test(s)) return '神煞（民俗参考）';
+  if (/刑冲|流月|流年|十神/.test(s)) return '子平/盲派·十神宫位';
+  return ref.tier === 'classic' ? '典籍原文' : '通行整理本';
+}
+
 // ── 推理规则库（RULE）──
 // 每条规则：{ id, when(evidence, ctx) -> bool, build(evidence, ctx) -> conclusion }
 // conclusion: { claim, reasoning, confidence, evidenceRefs:[{text,source,tier,polarity}], tag }
@@ -217,6 +234,9 @@ export function reasonDimension(evidences = [], ctx = {}) {
     // 基线置信度按信号数缩放：孤证压到 0.4 以下，禁止断言口吻
     c.confidence = Math.min(1, c.confidence * (n >= 3 ? 1 : n === 2 ? 0.8 : 0.5));
     if (n < 2) c.weakSignal = true; // 下游叙述层必须用"可能/留意"措辞
+    // 流派验证：结论由哪些流派的证据共同支持（多流派同向 = 更硬）
+    const traditions = [...new Set((c.evidenceRefs || []).map(traditionOf))];
+    c.traditions = traditions;
     return c;
   };
   conclusions.forEach(corroborate);
@@ -303,6 +323,7 @@ export function traceability(conclusions = []) {
   return conclusions.map(c => ({
     claim: c.claim,
     confidence: Number(c.confidence.toFixed(2)),
+    traditions: c.traditions || [],
     evidence: c.evidenceRefs.map(r => `[${r.tier}/${r.source}] ${r.text.slice(0, 70)}`),
     reasoning: c.reasoning,
   }));

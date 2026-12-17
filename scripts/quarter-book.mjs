@@ -10,7 +10,8 @@ import { buildHybrid, DIM_IDS, DIM_NAMES } from '../hybrid/engine.mjs';
 import { narrateQuarter } from './narrative.mjs';
 import { narrateQuarterEvidence } from './evidence_narrative.mjs';
 import { shiShen, STEMS } from '../modes/bazi/assets/oracle.mjs';
-import { writeFileSync, mkdirSync } from 'fs';
+import { computePrior, posteriorFor, flatPrior, validateAnswers, DIM_NAMES as PDIM } from './bayes_prior.mjs';
+import { writeFileSync, mkdirSync, readFileSync, existsSync } from 'fs';
 import { join, resolve } from 'path';
 import { solar2lunar } from 'lunar-lite';
 
@@ -31,6 +32,8 @@ const HELP = `逐季度命书生成器（紫微 × 八字 × 双盘互证，0–
   --day-divide forward|current  晚子时口径（默认 current）
   --out-dir 目录       输出目录（默认 ./quarter-book-output）
   --brief              仅输出逐年四星速览表（不逐季详批）
+  --prior FILE         贝叶斯先验问卷答案 JSON（由 consult.mjs 生成）
+  --prior-k 0.55       命盘似然权重（0=只听先验，1=原始盘面权重更大）
 
 产出: *-0-100岁逐季命书.md —— 每季一段完整详批，共 (end-age+1)×4 季`;
 
@@ -60,6 +63,21 @@ const input = {
 if (!/^\d{4}-\d{1,2}-\d{1,2}$/.test(input.date)) die('必须提供 --solar YYYY-M-D 或 --lunar YYYY-M-D');
 if (!['男', '女'].includes(input.gender)) die('--gender 只能是 男 或 女');
 if (!(input.timeIndex >= 0 && input.timeIndex <= 12)) die('--time 范围 0-12');
+
+// ── 贝叶斯先验（可选）：问卷答案 → 先验概率；命盘评分作为似然，赔率相乘得后验 ──
+let PRIOR = flatPrior();
+let PRIOR_ACTIVE = false;
+const PRIOR_K = A['prior-k'] !== undefined ? Math.max(0, Math.min(1, +A['prior-k'])) : 0.55;
+if (A.prior) {
+  const p = resolve(String(A.prior));
+  if (!existsSync(p)) die('找不到先验答案文件: ' + p);
+  let ans;
+  try { ans = JSON.parse(readFileSync(p, 'utf8')); } catch (e) { die('先验答案 JSON 解析失败: ' + e.message); }
+  const errs = validateAnswers(ans);
+  if (errs.length) die('先验答案有误: ' + errs.join('；'));
+  PRIOR = computePrior(ans);
+  PRIOR_ACTIVE = PRIOR.informative > 0;
+}
 
 // 执行入口位于文件末尾（在所有常量与函数定义之后，避免 TDZ）
 
@@ -97,6 +115,7 @@ function actScore(t) {
 
 function buildQuarterBook(input, zw, bz, H, endAge, withDetail) {
   const L = [];
+  const lowConfAppendix = [];
   const za = zw.ana, ba = bz.ana;
   // 星曜→宫位反查表：供四化人话判断「化忌落在哪里」用
   const starPalace = {};
@@ -119,7 +138,22 @@ function buildQuarterBook(input, zw, bz, H, endAge, withDetail) {
     const m = H.metrics.perDim[id];
     L.push(`- ${DIM_NAMES[id]}：${VERDICT_CN[m.verdict]}（Pearson r=${m.r}｜档位一致 ${(m.bandAgree * 100).toFixed(0)}%）`);
   }
-  L.push('', '**阅读说明**：每季先看「综合总断」把握态势，再看「八维合成」定位强弱，最后按「旺弱详批」与「行动指引」落实。童限/童蒙限阶段（未交大限大运）以家庭环境为主，分数仅作禀赋背景参考；出生当年按农历年整年推演，其中出生前月份属回溯性禀赋底色。八维表中的「全年互证等级」是整段人生的统计判定，「档位」一列才是当季强弱，两者口径不同。', '', '---', '');
+  // ── 贝叶斯先验摘要（有问卷时） ──
+  if (PRIOR_ACTIVE) {
+    L.push('', '**贝叶斯先验（问卷）**', '');
+    L.push(`- 问卷作答 ${PRIOR.answered}/${PRIOR.total} 题｜有效信息 ${PRIOR.informative} 题｜不确定/跳过 ${PRIOR.skipped} 题｜先验可靠度 ${(PRIOR.reliability * 100).toFixed(0)}%`);
+    if (PRIOR.goal) L.push(`- 你最想优先改善：${PDIM[PRIOR.goal]}（该维已在叙述中加权）`);
+    L.push(`- 后验公式：logit(P_post) = logit(P_prior) + ${PRIOR_K}·logit(命盘分/100)；先验只调整基线，不替代命盘证据。`);
+    L.push('', `| 维度（覆盖 0–${endAge} 岁） | 先验概率 | 先验分 | 观察题数 | 关注权重 | 与命盘融合后的含义 |`, '|---|---:|---:|---:|---:|---|');
+    for (const id of DIM_IDS) {
+      const d = PRIOR.dims[id];
+      const tone = d.prob >= 0.56 ? '先验偏顺' : d.prob <= 0.44 ? '先验偏紧' : '先验中性';
+      L.push(`| ${PDIM[id]} | ${(d.prob * 100).toFixed(0)}% | ${d.score} | ${d.n} | ${(d.salience * 100).toFixed(0)}% | ${tone}${d.n === 0 ? '（无有效题）' : ''} |`);
+    }
+  } else {
+    L.push('', '> 未提供先验问卷：本次以平坦先验（各维 50%）运行。可用 `node scripts/consult.mjs` 完成 50 题问卷后再生成，先验会校正基线并调整维度权重。');
+  }
+  L.push('', '**阅读说明**：每季先看「综合总断」把握态势，再看「八维合成」定位强弱，最后按「旺弱详批」与「行动指引」落实。童限/童蒙限阶段（未交大限大运）以家庭环境为主，分数仅作禀赋背景参考；出生当年按农历年整年推演，其中出生前月份属回溯性禀赋底色。八维表中的「全年互证等级」是整段人生的统计判定，「档位」一列才是当季强弱，两者口径不同。**正文只收录置信度 ≥ 0.40 且至少两个独立信号支持的结论；单一信号或低置信度线索不进正文，统一收入书末附录。**', '', '---', '');
 
   // ── 逐季正文 ──
   L.push('## 第一卷 · 逐季度详批', '');
@@ -135,7 +169,7 @@ function buildQuarterBook(input, zw, bz, H, endAge, withDetail) {
     L.push('');
 
     if (!withDetail) {
-      L.push('| 季 | 公历时段 | 紫微农历月 | 事业 | 财富 | 婚恋 | 健康 | 最旺 | 最弱 |');
+      L.push(`| 季（${y.lunarYear}年·虚岁${y.va}） | 公历时段（周岁${y.va - 1}） | 紫微农历月 | 事业 | 财富 | 婚恋 | 健康 | 最旺 | 最弱 |`);
       L.push('|---|---|---|---|---|---|---|---|---|');
     }
 
@@ -149,8 +183,14 @@ function buildQuarterBook(input, zw, bz, H, endAge, withDetail) {
       const qdims = {};
       for (const id of DIM_IDS) {
         const zs = zq.dims[id].score, bs = bq.dims[id].score;
-        const blended = Math.round((zs + bs) / 2);
-        qdims[id] = { zs, bs, blended, zb: bandOf(zs), bb: bandOf(bs), hb: bandOf(blended) };
+        const rawBlended = Math.round((zs + bs) / 2);
+        let blended = rawBlended, bf = null;
+        if (PRIOR_ACTIVE) {
+          const post = posteriorFor(rawBlended, PRIOR.dims[id], PRIOR_K);
+          blended = post.postScore;
+          bf = post.bayesFactor;
+        }
+        qdims[id] = { zs, bs, rawBlended, blended, bf, zb: bandOf(zs), bb: bandOf(bs), hb: bandOf(blended) };
       }
       const child = zy.decade.childhood || by.dayun.pre; // 童限/童蒙限：分数仅作禀赋背景
       const sorted = DIM_IDS.map(id => ({ id, ...qdims[id] })).sort((a, b) => b.blended - a.blended);
@@ -174,11 +214,11 @@ function buildQuarterBook(input, zw, bz, H, endAge, withDetail) {
           : '当季八维档位接近、强弱略异，取稳健档执行';
 
       if (!withDetail) {
-        L.push(`| ${season.name} | ${bq.solar} | ${zq.months.join('、')} | ${qdims.career.blended} | ${qdims.wealth.blended} | ${qdims.love.blended} | ${qdims.health.blended} | ${DIM_NAMES[top.id]} ${top.blended} | ${DIM_NAMES[bottom.id]} ${bottom.blended} |`);
+        L.push(`| ${season.name}季·虚岁${y.va} | ${bq.solar} | ${zq.months.join('、')} | ${qdims.career.blended} | ${qdims.wealth.blended} | ${qdims.love.blended} | ${qdims.health.blended} | ${DIM_NAMES[top.id]} ${top.blended} | ${DIM_NAMES[bottom.id]} ${bottom.blended} |`);
         continue;
       }
 
-      L.push(`### 第 ${seasonNo} 季 · ${season.name}季｜公历约 ${bq.solar}｜农历 ${zq.months.join('、')}`, '');
+      L.push(`### 第 ${seasonNo} 季 · ${season.name}季｜${y.lunarYear}年·虚岁${y.va} / 周岁${y.va - 1}｜公历约 ${bq.solar}｜农历 ${zq.months.join('、')}`, '');
       L.push(`**季令**：${season.wx}当令——${season.note}。本季月令干支：${bq.monthsGZ.join('、')}。`);
       L.push('');
       // 叙述层：证据驱动（默认）或旧模板（--template 对照）
@@ -197,28 +237,41 @@ function buildQuarterBook(input, zw, bz, H, endAge, withDetail) {
         mutPalace: starPalace,
       });
       const N = USE_EVIDENCE ? narrateQuarterEvidence(narrCtx) : narrateQuarter(narrCtx);
+      if (USE_EVIDENCE && N.lowConfidence?.length) {
+        lowConfAppendix.push({ year: y.lunarYear, va: y.va, season: season.name, items: N.lowConfidence.slice(0, 2) });
+      }
       L.push('**这季怎么说**', '');
       L.push(N.opening, '');
       for (const para of N.story.split('\n')) L.push(para, '');
       L.push(`> 一句话提醒：${N.focus}。`);
       if (USE_EVIDENCE && N.lead) L.push(`> 本季主线（按证据强度，非分数）：${N.lead}。`);
-      L.push(`> 数据底稿：两套体系八维均分 紫微 ${zAvg} / 八字 ${bAvg}，合成 ${hAvg}；最旺【${DIM_NAMES[top.id]}】${top.blended}（紫 ${top.zs} / 八 ${top.bs}），最弱【${DIM_NAMES[bottom.id]}】${bottom.blended}（紫 ${bottom.zs} / 八 ${bottom.bs}）。${agree}。`);
+      L.push(`> 数据底稿：两套体系八维均分 紫微 ${zAvg} / 八字 ${bAvg}，合成 ${hAvg}；最旺【${DIM_NAMES[top.id]}】${top.blended}（紫 ${top.zs} / 八 ${top.bs}），最弱【${DIM_NAMES[bottom.id]}】${bottom.blended}（紫 ${bottom.zs} / 八 ${bottom.bs}）。${agree}。${PRIOR_ACTIVE ? '（合成分为先验校正后的后验分，原始分见八维表）' : ''}`);
       // 可追溯附录：每条结论的盘面证据出处（开源调研要求"可回答从哪宫哪星推出"）
       if (USE_EVIDENCE && N.trace?.length) {
         L.push('', '<details><summary>本季推理依据（点击展开）</summary>', '');
         for (const t of N.trace) {
           L.push(`- **${t.dim}**：${t.claim}`);
-          L.push(`  - 置信度 ${t.confidence}｜依据：${t.evidence.join('；')}`);
+          L.push(`  - 置信度 ${t.confidence}｜流派验证：${(t.traditions || []).join('、') || '—'}｜依据：${t.evidence.join('；')}`);
         }
         L.push('', '</details>');
       }
       L.push('');
-      L.push('**八维合成评分**（紫微 / 八字 / 合成 · 档位）', '');
-      L.push('| 维度 | 紫微 | 八字 | 合成 | 档位 | 全年互证等级 |');
-      L.push('|---|---:|---:|---:|---|---|');
-      for (const id of DIM_IDS) {
-        const q = qdims[id];
-        L.push(`| ${DIM_NAMES[id]} | ${q.zs} | ${q.bs} | ${q.blended} | ${BAND_CN[q.hb]} | ${VERDICT_CN[H.metrics.perDim[id].verdict]} |`);
+      if (PRIOR_ACTIVE) {
+        L.push(`**八维合成评分**（${y.lunarYear}年·虚岁${y.va}·${season.name}季·公历约 ${bq.solar}｜紫微 / 八字 / 原始合成 / 先验后验）`, '');
+        L.push(`| 维度（虚岁${y.va}·${season.name}季） | 紫微 | 八字 | 原始合成 | 后验 | 贝叶斯因子 | 档位 | 全年互证等级 |`);
+        L.push('|---|---:|---:|---:|---:|---:|---|---|');
+        for (const id of DIM_IDS) {
+          const q = qdims[id];
+          L.push(`| ${DIM_NAMES[id]} | ${q.zs} | ${q.bs} | ${q.rawBlended} | ${q.blended} | ${q.bf} | ${BAND_CN[q.hb]} | ${VERDICT_CN[H.metrics.perDim[id].verdict]} |`);
+        }
+      } else {
+        L.push(`**八维合成评分**（${y.lunarYear}年·虚岁${y.va}·${season.name}季·公历约 ${bq.solar}｜紫微 / 八字 / 合成 · 档位）`, '');
+        L.push(`| 维度（虚岁${y.va}·${season.name}季） | 紫微 | 八字 | 合成 | 档位 | 全年互证等级 |`);
+        L.push('|---|---:|---:|---:|---|---|');
+        for (const id of DIM_IDS) {
+          const q = qdims[id];
+          L.push(`| ${DIM_NAMES[id]} | ${q.zs} | ${q.bs} | ${q.blended} | ${BAND_CN[q.hb]} | ${VERDICT_CN[H.metrics.perDim[id].verdict]} |`);
+        }
       }
       L.push('');
 
@@ -261,26 +314,45 @@ function buildQuarterBook(input, zw, bz, H, endAge, withDetail) {
 
   // ── 卷尾：一生总览 ──
   L.push('## 第二卷 · 一生走势总览与关键节点', '');
-  L.push('| 维度 | 全程均分 | 峰值（虚岁） | 谷值（虚岁） | 判定 |');
+  L.push(`> 覆盖：周岁 0–${endAge}（虚岁 1–${SPAN}）｜农历 ${H.meta.yearsRange[0]}–${H.meta.yearsRange[1]} 年`, '');
+  L.push(`| 维度（0–${endAge}岁全程） | 全程均分 | 峰值（虚岁·年份） | 谷值（虚岁·年份） | 判定 |`);
   L.push('|---|---:|---|---|---|');
   for (const id of DIM_IDS) {
-    const arr = H.align.years.map(y => ({ va: y.va, s: y.dims[id].blended }));
+    const arr = H.align.years.map(y => ({ va: y.va, yr: y.lunarYear, s: y.dims[id].blended }));
     const avg = arr.reduce((a, b) => a + b.s, 0) / arr.length;
     const hi = arr.reduce((a, b) => b.s > a.s ? b : a), lo = arr.reduce((a, b) => b.s < a.s ? b : a);
-    L.push(`| ${DIM_NAMES[id]} | ${avg.toFixed(1)} | ${hi.va}岁 (${hi.s}) | ${lo.va}岁 (${lo.s}) | ${VERDICT_CN[H.metrics.perDim[id].verdict]} |`);
+    L.push(`| ${DIM_NAMES[id]} | ${avg.toFixed(1)} | ${hi.va}岁 (${hi.yr}年·${hi.s}) | ${lo.va}岁 (${lo.yr}年·${lo.s}) | ${VERDICT_CN[H.metrics.perDim[id].verdict]} |`);
   }
   const fmt = list => list.length ? list.map(e => `${e.va}岁·${DIM_NAMES[e.dim]}`).join('、') : '无';
   L.push('', `- **共振高峰**（双盘一致看旺）：${fmt(H.events.resonanceHigh)}`);
   L.push(`- **共振低谷**（双盘一致看弱）：${fmt(H.events.resonanceLow)}`);
   L.push(`- **冲突年**（一旺一弱，低置信）：${fmt(H.events.conflicts)}`);
-  L.push('', '### 十年一段速览（合成分均值）', '');
-  L.push('| 虚岁段 | 事业 | 财富 | 婚恋 | 家庭 | 健康 | 学业 | 人际 | 精神 |');
+  L.push('', `### 十年一段速览（虚岁 1–${SPAN}，合成分均值）`, '');
+  L.push('| 虚岁段（年龄） | 事业 | 财富 | 婚恋 | 家庭 | 健康 | 学业 | 人际 | 精神 |');
   L.push('|---|---:|---:|---:|---:|---:|---:|---:|---:|');
   for (let a = 1; a <= SPAN; a += 10) {
     const seg = H.align.years.filter(y => y.va >= a && y.va < a + 10);
     if (!seg.length) continue;
     const cells = DIM_IDS.map(id => (seg.reduce((s, y) => s + y.dims[id].blended, 0) / seg.length).toFixed(0));
-    L.push(`| ${a}-${Math.min(a + 9, SPAN)} | ${cells.join(' | ')} |`);
+    L.push(`| ${a}-${Math.min(a + 9, SPAN)}岁 | ${cells.join(' | ')} |`);
+  }
+  L.push('', '---', '');
+
+  // ── 附录：低置信度结论（不进入正文） ──
+  const lowCount = lowConfAppendix.reduce((s, x) => s + x.items.length, 0);
+  L.push(`## 附录 · 低置信度与待验证线索（不进入正文）`, '');
+  L.push(`> 正文只收录置信度 ≥ 0.40 且至少两个独立信号同向的结论。以下 ${lowCount} 条为单一信号（孤证）或置信度不足的内容，按「宁缺勿凑」原则移出正文，仅供核对与自我验证，不构成断言。`, '');
+  if (lowCount) {
+    L.push(`| 年份（虚岁） | 季（时间） | 维度 | 线索 | 置信度 | 原因 |`);
+    L.push('|---|---|---|---|---:|---|');
+    for (const blk of lowConfAppendix) {
+      for (const it of blk.items) {
+        const claim = (it.claim || '').replace(/\|/g, '／').slice(0, 72);
+        L.push(`| ${blk.year}（虚岁${blk.va}） | ${blk.season}季 | ${it.dim} | ${claim} | ${it.confidence} | ${it.reason} |`);
+      }
+    }
+  } else {
+    L.push('本次全书没有低于正文门槛的结论。');
   }
   L.push('', '---', '');
   L.push('> **免责声明**：本书由紫微斗数与八字两套古典体系的工程化模型自动生成，仅供文化研究、自我反思与规划参考，不构成医疗、投资、法律、婚姻或心理建议。命理由人解，运数随心转；重大决策请咨询相应专业人士。', '');

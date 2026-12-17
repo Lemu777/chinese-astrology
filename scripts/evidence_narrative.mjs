@@ -19,6 +19,9 @@ const DIM_NAMES = {
 const SEASON_OPEN = { 春: '开春这季', 夏: '入夏这季', 秋: '入秋这季', 冬: '入冬这季' };
 const MAX_FULL_DIMS = 2;       // 每季最多展开几个维度
 const MAX_CLAIMS_PER_DIM = 2;  // 每维最多几条结论
+// 正文门槛：低于此置信度或仅单一信号（孤证）的结论不进正文，统一收入书末附录。
+const CONF_MIN = 0.40;
+const isLowConf = c => !!c.weakSignal || (c.confidence ?? 0) < CONF_MIN;
 
 // ── 人生阶段语境层 ──
 // 同一个"星×化×落宫"信号，在童年/青年/中年/老年的落点与建议完全不同。
@@ -74,13 +77,27 @@ export function narrateQuarterEvidence(ctx) {
   // ── 3) 与上一季比较：本季"新出现"的引动 = 只讲变化 ──
   const prevKeys = ctx.__prevFlowKeys || (ctx.__prevFlowKeys = new Set());
   const curKeys = new Set();
-  const novelty = d => flowCons(d).filter(c => {
+  const noveltyRaw = d => flowCons(d).filter(c => {
     const k = (c.evidenceRefs[0]?.text || '').slice(0, 26);
     curKeys.add(k);
     return !prevKeys.has(k);
   });
+  // 置信度闸门：高置信度进正文，低置信度/孤证只进附录
+  const novelty = d => noveltyRaw(d).filter(c => !isLowConf(c));
+  const novelLow = d => noveltyRaw(d).filter(c => isLowConf(c));
   const novelAll = DIM_IDS.flatMap(d => novelty(d).map(c => ({ d, c })));
-  const stillFlow = DIM_IDS.flatMap(d => flowCons(d).map(c => ({ d, c })));
+  const lowConfidence = [];
+  for (const d of DIM_IDS) {
+    for (const c of novelLow(d)) {
+      lowConfidence.push({
+        dim: DIM_NAMES[d], claim: c.claim, action: c.action || '',
+        confidence: Number((c.confidence ?? 0).toFixed(2)),
+        reason: c.weakSignal ? '单一信号（孤证）' : '置信度低于正文门槛 ' + CONF_MIN,
+        evidence: (c.evidenceRefs || []).map(r => r.text).slice(0, 2),
+      });
+    }
+  }
+  const stillFlow = DIM_IDS.flatMap(d => flowCons(d).filter(c => !isLowConf(c)).map(c => ({ d, c })));
 
   // ── 4) 本季主线：有新引动的维度优先，否则按证据强度 ──
   const novelDims = [...new Set(novelAll.map(x => x.d))];
@@ -108,6 +125,8 @@ export function narrateQuarterEvidence(ctx) {
     opening = `${SEASON_OPEN[seasonName] || '这季'}，${DIM_NAMES[lead]}有新引动${tail}。`;
   } else if (stillFlow.length) {
     opening = `${SEASON_OPEN[seasonName] || '这季'}，没有新的星曜引动——上一季那条线索还在延续。`;
+  } else if (lowConfidence.length) {
+    opening = `${SEASON_OPEN[seasonName] || '这季'}，只有弱信号（单一来源或置信度不足），已移入书末附录，正文不作断言。`;
   } else {
     opening = `${SEASON_OPEN[seasonName] || '这季'}，盘面无明显星曜引动，${child ? '按养育节奏走即可' : '按既定节奏稳步推进即可'}。`;
   }
@@ -121,11 +140,20 @@ export function narrateQuarterEvidence(ctx) {
     const staged = ns.map(c => ({ ...c, claim: stageFlavor(c.claim, c.action, phase) }));
     const part = narrateFromConclusions(d, staged, ctx);
     if (part) storyParts.push(part);
-    // 底色首次提示（一生一次）
+    // 底色首次提示（一生一次）；同样受置信度闸门约束，低置信只进附录
     const b = baseCons(d)[0];
     if (b && !seenBase.has(d + ':' + b.claim.slice(0, 16))) {
       seenBase.add(d + ':' + b.claim.slice(0, 16));
-      storyParts.push(`> 底色：${b.claim}`);
+      if (isLowConf(b)) {
+        lowConfidence.push({
+          dim: DIM_NAMES[d], claim: b.claim, action: b.action || '',
+          confidence: Number((b.confidence ?? 0).toFixed(2)),
+          reason: b.weakSignal ? '单一信号（孤证）' : '置信度低于正文门槛 ' + CONF_MIN,
+          evidence: (b.evidenceRefs || []).map(r => r.text).slice(0, 2),
+        });
+      } else {
+        storyParts.push(`> 底色：${b.claim}`);
+      }
     }
   }
   // 每季一条阶段化落点：把本季主线接到"眼下这个年纪最该关心什么"，
@@ -191,6 +219,7 @@ export function narrateQuarterEvidence(ctx) {
   return {
     opening, story: storyParts.join('\n\n'), focus, priority, caution, healthNote,
     trace, densities, lead: DIM_NAMES[lead],
+    lowConfidence,
     plainPalace: '', plainMut: [], dzPlain: '', dyPlain: '',
   };
 }
